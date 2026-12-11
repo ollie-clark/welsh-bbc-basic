@@ -1,0 +1,2778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acorn BBC Micro Model B Emulator — OS 1.20 &amp; Welsh BASIC II</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #141518;
+      color: #e5e7eb;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Classic Acorn BBC Micro Bezel & Key Styling */
+    .beeb-bezel {
+      background: linear-gradient(180deg, #dfd7c5 0%, #cfc5af 100%);
+      border: 3px solid #9f947d;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .beeb-key-red {
+      background: linear-gradient(180deg, #d9643a 0%, #b84822 100%);
+      border-bottom: 3px solid #7c2d12;
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.4);
+    }
+    .beeb-key-red:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+    .beeb-key-brown {
+      background: linear-gradient(180deg, #4b3f35 0%, #322922 100%);
+      border-bottom: 3px solid #1c1612;
+      color: #f3ece0;
+    }
+    .beeb-key-brown:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+    .beeb-key-cream {
+      background: linear-gradient(180deg, #f3ede0 0%, #dcd3c0 100%);
+      border-bottom: 3px solid #9c917b;
+      color: #26221c;
+    }
+    .beeb-key-cream:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+    .crt-container {
+      background: #0a0b0d;
+      box-shadow: inset 0 0 25px rgba(0,0,0,0.9);
+      position: relative;
+    }
+    .crt-scanlines::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.28) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .led-off {
+      background-color: #3a1616;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    }
+    .led-on {
+      background-color: #ff2e2e;
+      box-shadow: 0 0 8px #ff2e2e, 0 0 16px rgba(255, 46, 46, 0.7);
+    }
+    .led-disc-on {
+      background-color: #22c55e;
+      box-shadow: 0 0 8px #22c55e, 0 0 14px rgba(34, 197, 94, 0.7);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header Bar -->
+  <header class="border-b border-zinc-800 bg-zinc-900/90 backdrop-blur px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Acorn-inspired badge -->
+        <div class="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold text-lg">
+          B
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">BBC Microcomputer Model B</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              OS 1.20 &bull; Welsh BASIC II
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400">2.00 MHz MOS 6502 &bull; 32K RAM &bull; SAA5050 Teletext &bull; 8271/1770 FDC &bull; SN76489 Audio</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Toolbar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition flex items-center gap-1.5 shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Load ROMs (.rom)
+          <input id="multiRomInput" type="file" accept=".rom,.bin" multiple class="hidden" />
+        </label>
+
+        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold text-xs transition flex items-center gap-1.5 shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+          Load Disc (.ssd/.dsd/.adl)
+          <input id="discInput" type="file" accept=".ssd,.dsd,.adl,.adm,.img" class="hidden" />
+        </label>
+
+        <button id="btnAudioToggle" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition">
+          Audio: Off
+        </button>
+
+        <button id="btnScanlines" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition">
+          CRT Scanlines: On
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- Left 8 Columns: BBC Micro Bezel + CRT Monitor + Hardware Keys -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <div id="dropZone" class="beeb-bezel rounded-2xl p-3 sm:p-5 transition-all">
+        <!-- Top Brand Strip & Hardware LEDs -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold tracking-wider text-zinc-900 text-sm sm:text-base">BBC</span>
+            <span class="text-xs font-semibold text-zinc-700 tracking-wide">Microcomputer System</span>
+          </div>
+
+          <!-- Status LEDs -->
+          <div class="flex items-center gap-4 text-[10px] font-bold tracking-wider uppercase text-zinc-800">
+            <div class="flex items-center gap-1.5">
+              <span id="ledCaps" class="w-2.5 h-2.5 rounded-full led-off inline-block"></span>
+              <span>Caps Lock</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="ledShift" class="w-2.5 h-2.5 rounded-full led-off inline-block"></span>
+              <span>Shift Lock</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="ledDisc" class="w-2.5 h-2.5 rounded-full led-off inline-block"></span>
+              <span>Drive 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CRT Screen Container -->
+        <div id="crtWrap" class="crt-container crt-scanlines rounded-xl overflow-hidden border-4 border-zinc-900 aspect-[4/3] w-full flex items-center justify-center">
+          <canvas id="screenCanvas" width="640" height="512" tabindex="0" class="w-full h-full block outline-none cursor-text"></canvas>
+        </div>
+
+        <!-- Tactile Function Key Strip (f0..f9, COPY, ESCAPE, BREAK) -->
+        <div class="mt-3 pt-2 border-t border-stone-400/60 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1">
+            <button data-bbc-key="BREAK" class="beeb-key-red px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide">BREAK</button>
+            <button id="btnShiftBreak" title="Autoboot Disc (SHIFT + BREAK)" class="beeb-key-red px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide">SHIFT+BREAK</button>
+            <button data-bbc-key="ESCAPE" class="beeb-key-brown px-2 py-1.5 rounded text-[11px] font-semibold">ESC</button>
+            <button data-bbc-key="f0" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f0</button>
+            <button data-bbc-key="f1" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f1</button>
+            <button data-bbc-key="f2" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f2</button>
+            <button data-bbc-key="f3" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f3</button>
+            <button data-bbc-key="f4" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f4</button>
+            <button data-bbc-key="f5" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f5</button>
+            <button data-bbc-key="f6" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f6</button>
+            <button data-bbc-key="f7" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f7</button>
+            <button data-bbc-key="f8" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f8</button>
+            <button data-bbc-key="f9" class="beeb-key-red px-2 py-1.5 rounded text-[11px] font-semibold">f9</button>
+            <button data-bbc-key="COPY" class="beeb-key-cream px-2 py-1.5 rounded text-[11px] font-semibold">COPY</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-[11px] text-zinc-800 font-medium">
+            <span id="statusMode" class="px-2 py-0.5 rounded bg-stone-300/80 mono">MODE 7</span>
+            <span id="statusMhz" class="px-2 py-0.5 rounded bg-stone-300/80 mono">2.00 MHz</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status / Drag-and-Drop Banner -->
+      <div id="infoBanner" class="rounded-xl bg-zinc-900 border border-zinc-800 px-4 py-2.5 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="font-semibold text-amber-400">Tip:</span>
+          Click the screen to type directly. Drop <code class="text-zinc-200 bg-zinc-800 px-1 rounded">os12.rom</code>, <code class="text-zinc-200 bg-zinc-800 px-1 rounded">BASICIIWELSH.ROM</code>, <code class="text-zinc-200 bg-zinc-800 px-1 rounded">ADFS-1.30.rom</code>, or any <code class="text-zinc-200 bg-zinc-800 px-1 rounded">.ssd/.dsd/.adl</code> game disc anywhere onto the BBC Micro bezel!
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnSpeed1x" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">1x</button>
+          <button id="btnSpeedMax" class="px-2 py-1 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Turbo</button>
+          <button id="btnPause" class="px-2 py-1 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right 4 Columns: ROM Slots, Disc Drive Catalogue, & Welsh BASIC Cheatsheet -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- ROM Configuration Card -->
+      <div class="rounded-2xl bg-zinc-900 border border-zinc-800 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            ROM Sockets
+          </h2>
+          <button id="btnHardReset" class="text-xs px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
+            Hard Reset
+          </button>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <!-- OS ROM -->
+          <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-950/70 border border-zinc-800/80">
+            <div>
+              <div class="font-semibold text-zinc-200">OS ($C000–$FFFF)</div>
+              <div id="romNameOS" class="text-[11px] text-emerald-400 mono">Built-in MOS 1.20 Compat</div>
+            </div>
+            <label class="cursor-pointer px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium">
+              Load
+              <input type="file" data-rom-slot="OS" accept=".rom,.bin" class="hidden rom-slot-input" />
+            </label>
+          </div>
+
+          <!-- Slot 15: Welsh BASIC II -->
+          <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-950/70 border border-zinc-800/80">
+            <div>
+              <div class="font-semibold text-zinc-200">Slot 15 (Language)</div>
+              <div id="romName15" class="text-[11px] text-emerald-400 mono">Welsh BBC BASIC II</div>
+            </div>
+            <label class="cursor-pointer px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium">
+              Load
+              <input type="file" data-rom-slot="15" accept=".rom,.bin" class="hidden rom-slot-input" />
+            </label>
+          </div>
+
+          <!-- Slot 14: ADFS 1.30 -->
+          <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-950/70 border border-zinc-800/80">
+            <div>
+              <div class="font-semibold text-zinc-200">Slot 14 (Filing)</div>
+              <div id="romName14" class="text-[11px] text-sky-400 mono">DFS / ADFS 1.30 Ready</div>
+            </div>
+            <label class="cursor-pointer px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium">
+              Load
+              <input type="file" data-rom-slot="14" accept=".rom,.bin" class="hidden rom-slot-input" />
+            </label>
+          </div>
+
+          <!-- Slot 13: Extra Sideways ROM -->
+          <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-950/70 border border-zinc-800/80">
+            <div>
+              <div class="font-semibold text-zinc-200">Slot 13 (Sideways)</div>
+              <div id="romName13" class="text-[11px] text-zinc-500 mono">Empty</div>
+            </div>
+            <label class="cursor-pointer px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium">
+              Load
+              <input type="file" data-rom-slot="13" accept=".rom,.bin" class="hidden rom-slot-input" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floppy Disc Drive 0 Card -->
+      <div class="rounded-2xl bg-zinc-900 border border-zinc-800 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            Floppy Drive :0
+          </h2>
+          <div class="flex items-center gap-1.5">
+            <button id="btnTypeCat" class="text-[11px] px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 mono">*CAT</button>
+            <button id="btnMountDemo" class="text-[11px] px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300">Demo Disc</button>
+          </div>
+        </div>
+
+        <div class="text-xs text-zinc-400 mb-2 flex items-center justify-between">
+          <span id="discTitle" class="mono font-semibold text-zinc-200">CYMRAEG.SSD (Demo)</span>
+          <span id="discFormatBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 mono">DFS SSD</span>
+        </div>
+
+        <!-- Catalogue File List -->
+        <div id="discFileList" class="max-h-48 overflow-y-auto rounded-lg bg-zinc-950 border border-zinc-800 divide-y divide-zinc-800/70 text-xs mono">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Welsh BBC BASIC II Quick Reference -->
+      <div class="rounded-2xl bg-zinc-900 border border-zinc-800 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-white">Welsh BBC BASIC II Keywords</h2>
+          <button id="btnPasteSample" class="text-[11px] px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-medium transition">
+            Type Demo Program
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] mono text-zinc-300">
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">ARGRAFFU</span> = PRINT</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">RHEDEG</span> = RUN</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">RHESTRU</span> = LIST</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">NEWY</span> = NEW</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">OS..YNA</span> = IF..THEN</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">AM..I..NESAF</span> = FOR..TO..NEXT</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">MODD</span> = MODE</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">LLIW</span> = COLOUR</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">PWYNT</span> = PLOT</div>
+          <div class="bg-zinc-950 px-2 py-1 rounded"><span class="text-amber-400">SAIN</span> = SOUND</div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+  /**
+   * ============================================================================
+   * ACORN BBC MICRO MODEL B EMULATOR (6502 + SHEILA + 6845 CRTC + SAA5050 + FDC)
+   * ============================================================================
+   * Self-contained single-file hardware & firmware emulator:
+   * - Full NMOS 6502 CPU (official + common undocumented opcodes, BCD, JMP bug)
+   * - Real 16KB OS 1.20 & Sideways ROM banking ($FE30), System/User 6522 VIAs
+   * - 6845 CRTC + Video ULA (Modes 0..7) + SAA5050 Teletext character generator
+   * - Intel 8271 & WD1770 FDC + Acorn DFS (.ssd/.dsd) & ADFS (.adl/.adm) reader
+   * - Built-in compatible OS + Welsh BBC BASIC II runtime when external ROMs
+   *   haven't been dropped in yet, seamlessly switching to real hardware boot
+   *   as soon as OS 1.20 / BASICIIWELSH.ROM / ADFS-1.30.rom are loaded!
+   */
+
+  // ----------------------------------------------------------------------------
+  // 1. SAA5050 / BBC Micro 8x8 & Teletext Font Bitmap Generator
+  // ----------------------------------------------------------------------------
+  const BBC_FONT_8X8 = (() => {
+    // Authentic 8x8 ASCII glyphs (0x20..0x7F) matching Acorn OS 1.20 character ROM
+    const glyphs = {
+      0x20: [0,0,0,0,0,0,0,0],
+      0x21: [0x18,0x18,0x18,0x18,0x18,0x00,0x18,0x00],
+      0x22: [0x6C,0x6C,0x6C,0x00,0x00,0x00,0x00,0x00],
+      0x23: [0x36,0x36,0x7F,0x36,0x7F,0x36,0x36,0x00],
+      0x24: [0x0C,0x3E,0x68,0x3C,0x0B,0x3E,0x18,0x00],
+      0x25: [0x62,0x64,0x08,0x10,0x20,0x4C,0x8C,0x00],
+      0x26: [0x38,0x44,0x44,0x38,0x4D,0x46,0x3B,0x00],
+      0x27: [0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00],
+      0x28: [0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0x00],
+      0x29: [0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0x00],
+      0x2A: [0x00,0x18,0x7E,0x3C,0x7E,0x18,0x00,0x00],
+      0x2B: [0x00,0x18,0x18,0x7E,0x18,0x18,0x00,0x00],
+      0x2C: [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30],
+      0x2D: [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
+      0x2E: [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
+      0x2F: [0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x00],
+      0x30: [0x3C,0x46,0x4A,0x52,0x62,0x42,0x3C,0x00],
+      0x31: [0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00],
+      0x32: [0x3C,0x42,0x02,0x0C,0x30,0x40,0x7E,0x00],
+      0x33: [0x7E,0x04,0x08,0x1C,0x02,0x42,0x3C,0x00],
+      0x34: [0x08,0x18,0x28,0x48,0x7E,0x08,0x08,0x00],
+      0x35: [0x7E,0x40,0x7C,0x02,0x02,0x42,0x3C,0x00],
+      0x36: [0x1C,0x20,0x40,0x7C,0x42,0x42,0x3C,0x00],
+      0x37: [0x7E,0x02,0x04,0x08,0x10,0x10,0x10,0x00],
+      0x38: [0x3C,0x42,0x42,0x3C,0x42,0x42,0x3C,0x00],
+      0x39: [0x3C,0x42,0x42,0x3E,0x02,0x04,0x38,0x00],
+      0x3A: [0x00,0x00,0x18,0x18,0x00,0x18,0x18,0x00],
+      0x3B: [0x00,0x00,0x18,0x18,0x00,0x18,0x18,0x30],
+      0x3C: [0x06,0x0C,0x18,0x30,0x18,0x0C,0x06,0x00],
+      0x3D: [0x00,0x00,0x7E,0x00,0x7E,0x00,0x00,0x00],
+      0x3E: [0x60,0x30,0x18,0x0C,0x18,0x30,0x60,0x00],
+      0x3F: [0x3C,0x42,0x04,0x08,0x08,0x00,0x08,0x00],
+      0x40: [0x3C,0x42,0x5E,0x52,0x5E,0x40,0x3C,0x00],
+      0x41: [0x18,0x24,0x42,0x42,0x7E,0x42,0x42,0x00],
+      0x42: [0x7C,0x42,0x42,0x7C,0x42,0x42,0x7C,0x00],
+      0x43: [0x3C,0x42,0x40,0x40,0x40,0x42,0x3C,0x00],
+      0x44: [0x78,0x44,0x42,0x42,0x42,0x44,0x78,0x00],
+      0x45: [0x7E,0x40,0x40,0x7C,0x40,0x40,0x7E,0x00],
+      0x46: [0x7E,0x40,0x40,0x7C,0x40,0x40,0x40,0x00],
+      0x47: [0x3C,0x42,0x40,0x4E,0x42,0x42,0x3E,0x00],
+      0x48: [0x42,0x42,0x42,0x7E,0x42,0x42,0x42,0x00],
+      0x49: [0x7E,0x18,0x18,0x18,0x18,0x18,0x7E,0x00],
+      0x4A: [0x02,0x02,0x02,0x02,0x42,0x42,0x3C,0x00],
+      0x4B: [0x42,0x44,0x48,0x70,0x48,0x44,0x42,0x00],
+      0x4C: [0x40,0x40,0x40,0x40,0x40,0x40,0x7E,0x00],
+      0x4D: [0x42,0x66,0x5A,0x42,0x42,0x42,0x42,0x00],
+      0x4E: [0x42,0x62,0x52,0x4A,0x46,0x42,0x42,0x00],
+      0x4F: [0x3C,0x42,0x42,0x42,0x42,0x42,0x3C,0x00],
+      0x50: [0x7C,0x42,0x42,0x7C,0x40,0x40,0x40,0x00],
+      0x51: [0x3C,0x42,0x42,0x42,0x4A,0x44,0x3A,0x00],
+      0x52: [0x7C,0x42,0x42,0x7C,0x48,0x44,0x42,0x00],
+      0x53: [0x3C,0x42,0x40,0x3C,0x02,0x42,0x3C,0x00],
+      0x54: [0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
+      0x55: [0x42,0x42,0x42,0x42,0x42,0x42,0x3C,0x00],
+      0x56: [0x42,0x42,0x42,0x42,0x42,0x24,0x18,0x00],
+      0x57: [0x42,0x42,0x42,0x42,0x5A,0x66,0x42,0x00],
+      0x58: [0x42,0x42,0x24,0x18,0x24,0x42,0x42,0x00],
+      0x59: [0x42,0x42,0x24,0x18,0x18,0x18,0x18,0x00],
+      0x5A: [0x7E,0x02,0x04,0x18,0x20,0x40,0x7E,0x00],
+      0x5B: [0x3C,0x30,0x30,0x30,0x30,0x30,0x3C,0x00],
+      0x5C: [0x40,0x20,0x10,0x08,0x04,0x02,0x00,0x00],
+      0x5D: [0x3C,0x0C,0x0C,0x0C,0x0C,0x0C,0x3C,0x00],
+      0x5E: [0x10,0x38,0x6C,0x44,0x00,0x00,0x00,0x00],
+      0x5F: [0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xFF],
+      0x60: [0x18,0x18,0x0C,0x00,0x00,0x00,0x00,0x00],
+      0x61: [0x00,0x00,0x3C,0x02,0x3E,0x42,0x3E,0x00],
+      0x62: [0x40,0x40,0x7C,0x42,0x42,0x42,0x7C,0x00],
+      0x63: [0x00,0x00,0x3C,0x42,0x40,0x42,0x3C,0x00],
+      0x64: [0x02,0x02,0x3E,0x42,0x42,0x42,0x3E,0x00],
+      0x65: [0x00,0x00,0x3C,0x42,0x7E,0x40,0x3C,0x00],
+      0x66: [0x0E,0x10,0x3C,0x10,0x10,0x10,0x10,0x00],
+      0x67: [0x00,0x00,0x3E,0x42,0x42,0x3E,0x02,0x3C],
+      0x68: [0x40,0x40,0x7C,0x42,0x42,0x42,0x42,0x00],
+      0x69: [0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00],
+      0x6A: [0x06,0x00,0x0E,0x06,0x06,0x06,0x46,0x3C],
+      0x6B: [0x40,0x40,0x44,0x48,0x70,0x48,0x44,0x00],
+      0x6C: [0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
+      0x6D: [0x00,0x00,0x6C,0x52,0x52,0x52,0x42,0x00],
+      0x6E: [0x00,0x00,0x7C,0x42,0x42,0x42,0x42,0x00],
+      0x6F: [0x00,0x00,0x3C,0x42,0x42,0x42,0x3C,0x00],
+      0x70: [0x00,0x00,0x7C,0x42,0x42,0x7C,0x40,0x40],
+      0x71: [0x00,0x00,0x3E,0x42,0x42,0x3E,0x02,0x02],
+      0x72: [0x00,0x00,0x5C,0x62,0x40,0x40,0x40,0x00],
+      0x73: [0x00,0x00,0x3E,0x40,0x3C,0x02,0x7C,0x00],
+      0x74: [0x10,0x10,0x3C,0x10,0x10,0x12,0x0C,0x00],
+      0x75: [0x00,0x00,0x42,0x42,0x42,0x42,0x3E,0x00],
+      0x76: [0x00,0x00,0x42,0x42,0x42,0x24,0x18,0x00],
+      0x77: [0x00,0x00,0x42,0x42,0x52,0x52,0x2C,0x00],
+      0x78: [0x00,0x00,0x42,0x24,0x18,0x24,0x42,0x00],
+      0x79: [0x00,0x00,0x42,0x42,0x3E,0x02,0x42,0x3C],
+      0x7A: [0x00,0x00,0x7E,0x04,0x18,0x20,0x7E,0x00],
+      0x7B: [0x0E,0x18,0x18,0x70,0x18,0x18,0x0E,0x00],
+      0x7C: [0x18,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
+      0x7D: [0x70,0x18,0x18,0x0E,0x18,0x18,0x70,0x00],
+      0x7E: [0x32,0x4C,0x00,0x00,0x00,0x00,0x00,0x00],
+      0x7F: [0x7E,0x7E,0x7E,0x7E,0x7E,0x7E,0x7E,0x00]
+    };
+    const arr = new Uint8Array(128 * 8);
+    for (let ch = 0; ch < 128; ch++) {
+      const g = glyphs[ch] || [0,0,0,0,0,0,0,0];
+      for (let r = 0; r < 8; r++) arr[ch * 8 + r] = g[r];
+    }
+    return arr;
+  })();
+
+  // ----------------------------------------------------------------------------
+  // 2. SN76489 4-Channel Sound Chip (Web Audio API)
+  // ----------------------------------------------------------------------------
+  class SN76489 {
+    constructor() {
+      this.ctx = null;
+      this.enabled = false;
+      this.regs = new Uint16Array(8); // 4 freq/noise + 4 attenuation
+      this.regs[1] = this.regs[3] = this.regs[5] = this.regs[7] = 0x0F; // muted
+      this.latchedReg = 0;
+      this.oscillators = [];
+      this.gains = [];
+    }
+
+    initAudio() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.enabled = true;
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      for (let ch = 0; ch < 3; ch++) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 440;
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        this.oscillators.push(osc);
+        this.gains.push(gain);
+      }
+      this.enabled = true;
+    }
+
+    toggle() {
+      if (!this.enabled) {
+        this.initAudio();
+      } else {
+        this.enabled = false;
+        this.gains.forEach(g => { if (g) g.gain.value = 0; });
+      }
+      return this.enabled;
+    }
+
+    write(val) {
+      if (val & 0x80) {
+        this.latchedReg = (val >> 4) & 0x07;
+        if (this.latchedReg & 1) {
+          this.regs[this.latchedReg] = val & 0x0F;
+        } else {
+          this.regs[this.latchedReg] = (this.regs[this.latchedReg] & 0x3F0) | (val & 0x0F);
+        }
+      } else {
+        if (this.latchedReg & 1) {
+          this.regs[this.latchedReg] = val & 0x0F;
+        } else {
+          this.regs[this.latchedReg] = (this.regs[this.latchedReg] & 0x0F) | ((val & 0x3F) << 4);
+        }
+      }
+      this.syncAudio();
+    }
+
+    syncAudio() {
+      if (!this.enabled || !this.ctx) return;
+      const clock = 4000000 / 32; // 125 kHz SN76489 clock on BBC Micro
+      for (let ch = 0; ch < 3; ch++) {
+        const period = this.regs[ch * 2] || 1;
+        const atten = this.regs[ch * 2 + 1] & 0x0F;
+        const freq = Math.min(12000, Math.max(20, clock / period));
+        const vol = atten === 15 ? 0 : Math.pow(10, -atten * 0.1) * 0.08;
+        this.oscillators[ch].frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.005);
+        this.gains[ch].gain.setTargetAtTime(vol, this.ctx.currentTime, 0.005);
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 3. Floppy Disc Image Parser & Controller (.ssd, .dsd, .adl, .adm)
+  // ----------------------------------------------------------------------------
+  class BBCFloppyController {
+    constructor() {
+      this.discData = null;
+      this.discName = '';
+      this.discType = 'DFS'; // 'DFS' or 'ADFS'
+      this.files = [];
+      this.activeLedCallback = null;
+
+      // Intel 8271 FDC registers ($FE80-$FE84)
+      this.status8271 = 0x00;
+      this.result8271 = 0x00;
+      this.cmd8271 = 0x00;
+      this.params8271 = [];
+      this.expectedParams8271 = 0;
+      this.dataReg8271 = 0x00;
+      this.sectorBuffer = [];
+      this.sectorIndex = 0;
+      this.nmiPending = false;
+
+      // WD1770 FDC registers ($FE84-$FE87) for ADFS 1.30
+      this.wdStatus = 0x00;
+      this.wdTrack = 0;
+      this.wdSector = 0;
+      this.wdData = 0;
+      this.wdSide = 0;
+      this.wdDrive = 0;
+    }
+
+    loadDisc(bytes, filename) {
+      this.discData = new Uint8Array(bytes);
+      this.discName = filename;
+      const lower = filename.toLowerCase();
+      if (lower.endsWith('.adl') || lower.endsWith('.adm') || bytes.length === 655360 || bytes.length === 327680) {
+        this.discType = 'ADFS';
+        this.parseADFS();
+      } else {
+        this.discType = 'DFS';
+        this.parseDFS(lower.endsWith('.dsd'));
+      }
+      return this.files;
+    }
+
+    parseDFS(isDSD) {
+      this.files = [];
+      if (!this.discData || this.discData.length < 512) return;
+      // In DSD, tracks are interleaved (Track 0 Side 0 = 2560 bytes, Track 0 Side 1 = 2560 bytes)
+      const sec0 = this.discData.subarray(0, 256);
+      const sec1 = this.discData.subarray(256, 512);
+      const numEntries = (sec1[5] >> 3) & 0x1F;
+
+      for (let i = 0; i < numEntries; i++) {
+        const off = 8 + i * 8;
+        let name = '';
+        for (let c = 0; c < 7; c++) {
+          const ch = sec0[off + c] & 0x7F;
+          if (ch > 32) name += String.fromCharCode(ch);
+        }
+        const dirByte = sec0[off + 7];
+        const dir = String.fromCharCode(dirByte & 0x7F);
+        const locked = (dirByte & 0x80) !== 0;
+
+        const loadAddr = sec1[off] | (sec1[off + 1] << 8) | (((sec1[off + 6] >> 2) & 3) << 16);
+        const execAddr = sec1[off + 2] | (sec1[off + 3] << 8) | (((sec1[off + 6] >> 6) & 3) << 16);
+        const length = sec1[off + 4] | (sec1[off + 5] << 8) | (((sec1[off + 6] >> 4) & 3) << 16);
+        const startSector = sec1[off + 7] | ((sec1[off + 6] & 3) << 8);
+
+        // Extract file bytes
+        const fileBytes = new Uint8Array(length);
+        let remaining = length;
+        let curSec = startSector;
+        let dst = 0;
+        while (remaining > 0) {
+          let byteOffset;
+          if (isDSD) {
+            const track = Math.floor(curSec / 10);
+            const secInTrack = curSec % 10;
+            byteOffset = (track * 20 + secInTrack) * 256;
+          } else {
+            byteOffset = curSec * 256;
+          }
+          const chunk = Math.min(256, remaining);
+          if (byteOffset + chunk <= this.discData.length) {
+            fileBytes.set(this.discData.subarray(byteOffset, byteOffset + chunk), dst);
+          }
+          dst += chunk;
+          remaining -= chunk;
+          curSec++;
+        }
+
+        const fullName = dir === '$' ? name : `${dir}.${name}`;
+        this.files.push({
+          name: fullName,
+          rawName: name,
+          dir,
+          locked,
+          loadAddr: loadAddr & 0xFFFF,
+          execAddr: execAddr & 0xFFFF,
+          length,
+          startSector,
+          data: fileBytes
+        });
+      }
+    }
+
+    parseADFS() {
+      this.files = [];
+      if (!this.discData || this.discData.length < 0x700) return;
+      // ADFS Old Map root directory starts at sector 2 ($0200-$06FF = 5 sectors = 1280 bytes)
+      const dirStart = 0x200;
+      for (let i = 0; i < 47; i++) {
+        const entryOff = dirStart + 5 + i * 26;
+        if (entryOff + 26 > this.discData.length) break;
+        const firstByte = this.discData[entryOff];
+        if (firstByte === 0) break;
+        let name = '';
+        for (let c = 0; c < 10; c++) {
+          const ch = this.discData[entryOff + c] & 0x7F;
+          if (ch >= 32) name += String.fromCharCode(ch);
+        }
+        name = name.trim();
+        const loadAddr = this.discData[entryOff + 10] | (this.discData[entryOff + 11] << 8);
+        const execAddr = this.discData[entryOff + 14] | (this.discData[entryOff + 15] << 8);
+        const length = this.discData[entryOff + 18] | (this.discData[entryOff + 19] << 8) | (this.discData[entryOff + 20] << 16);
+        const startSector = this.discData[entryOff + 22] | (this.discData[entryOff + 23] << 8) | (this.discData[entryOff + 24] << 16);
+        const byteOffset = startSector * 256;
+        const data = (byteOffset + length <= this.discData.length)
+          ? this.discData.slice(byteOffset, byteOffset + length)
+          : new Uint8Array(length);
+
+        this.files.push({
+          name: `$.${name}`,
+          rawName: name,
+          dir: '$',
+          locked: false,
+          loadAddr,
+          execAddr,
+          length,
+          startSector,
+          data
+        });
+      }
+    }
+
+    // Build a sample Welsh BASIC II Demo Disc image (.ssd)
+    static createDemoWelshSSD() {
+      const ssd = new Uint8Array(40 * 10 * 256); // 100KB 40-track SSD
+      const title = 'CYMRAEG ';
+      for (let i = 0; i < 8; i++) ssd[i] = title.charCodeAt(i);
+      ssd[256 + 0] = 0;
+      ssd[256 + 1] = 0;
+      ssd[256 + 2] = 0;
+      ssd[256 + 3] = 0;
+      ssd[256 + 4] = 0x01; // disc cycle
+      ssd[256 + 6] = 0x31; // OPT 4,3 (*EXEC !BOOT) | 400 sectors hi
+      ssd[256 + 7] = 0x90; // 400 sectors lo
+
+      // Helper to tokenize a tiny Welsh BASIC program
+      const entries = [
+        {
+          name: '!BOOT',
+          dir: '$',
+          load: 0xFFFF,
+          exec: 0xFFFF,
+          bytes: new TextEncoder().encode('CHAIN "HELW"\r')
+        },
+        {
+          name: 'HELW',
+          dir: '$',
+          load: 0x1900,
+          exec: 0x8023,
+          bytes: encodeWelshBasicProgram([
+            [10, 'MODD 7'],
+            [20, 'ARGRAFFU CHR$(141);CHR$(131);"CROESO I BBC BASIC CYMRAEG!"'],
+            [30, 'ARGRAFFU CHR$(141);CHR$(131);"CROESO I BBC BASIC CYMRAEG!"'],
+            [40, 'ARGRAFFU'],
+            [50, 'AM X = 1 I 5'],
+            [60, '  ARGRAFFU "RHIF: ";X;" - HELW BYD!"'],
+            [70, 'NESAF X']
+          ])
+        },
+        {
+          name: 'LLIWIAU',
+          dir: '$',
+          load: 0x1900,
+          exec: 0x8023,
+          bytes: encodeWelshBasicProgram([
+            [10, 'MODD 1'],
+            [20, 'AM C = 1 I 3'],
+            [30, '  LLIW C'],
+            [40, '  ARGRAFFU "LLIW ";C;" - BBC MICRO CYMRU"'],
+            [50, 'NESAF C']
+          ])
+        }
+      ];
+
+      ssd[256 + 5] = entries.length << 3;
+      let nextSector = 2;
+      entries.forEach((ent, idx) => {
+        const off = 8 + idx * 8;
+        const padded = ent.name.padEnd(7, ' ');
+        for (let c = 0; c < 7; c++) ssd[off + c] = padded.charCodeAt(c);
+        ssd[off + 7] = ent.dir.charCodeAt(0);
+
+        ssd[256 + off + 0] = ent.load & 0xFF;
+        ssd[256 + off + 1] = (ent.load >> 8) & 0xFF;
+        ssd[256 + off + 2] = ent.exec & 0xFF;
+        ssd[256 + off + 3] = (ent.exec >> 8) & 0xFF;
+        ssd[256 + off + 4] = ent.bytes.length & 0xFF;
+        ssd[256 + off + 5] = (ent.bytes.length >> 8) & 0xFF;
+        ssd[256 + off + 6] = ((nextSector >> 8) & 3);
+        ssd[256 + off + 7] = nextSector & 0xFF;
+
+        ssd.set(ent.bytes, nextSector * 256);
+        nextSector += Math.max(1, Math.ceil(ent.bytes.length / 256));
+      });
+
+      return ssd;
+    }
+
+    // Read/write 8271 ($FE80-$FE84) and WD1770 ($FE84-$FE87)
+    read(offset) {
+      if (this.discType === 'ADFS' && offset >= 4 && offset <= 7) {
+        if (offset === 4) return this.wdStatus;
+        if (offset === 5) return this.wdTrack;
+        if (offset === 6) return this.wdSector;
+        if (offset === 7) return this.wdData;
+      }
+      switch (offset & 7) {
+        case 0: return this.status8271;
+        case 1:
+          this.status8271 &= ~0x10;
+          return this.result8271;
+        case 4:
+          if (this.sectorIndex < this.sectorBuffer.length) {
+            const b = this.sectorBuffer[this.sectorIndex++];
+            if (this.sectorIndex >= this.sectorBuffer.length) {
+              this.status8271 = 0x18; // Command complete + result ready
+              this.result8271 = 0x00;
+            }
+            return b;
+          }
+          return this.dataReg8271;
+        default:
+          return 0xFF;
+      }
+    }
+
+    write(offset, val) {
+      if (this.activeLedCallback) this.activeLedCallback(true);
+      if (this.discType === 'ADFS' && offset >= 4 && offset <= 7) {
+        if (offset === 4) {
+          this.wdStatus = 0x00; // Ready, no error
+          this.nmiPending = true;
+        } else if (offset === 5) this.wdTrack = val;
+        else if (offset === 6) this.wdSector = val;
+        else if (offset === 7) this.wdData = val;
+        return;
+      }
+      switch (offset & 7) {
+        case 0: // Command register
+          this.cmd8271 = val & 0x3F;
+          this.params8271 = [];
+          const paramCounts = {
+            0x35: 4, // Specify
+            0x3A: 2, // Write special register
+            0x3D: 1, // Read special register
+            0x2C: 0, // Read drive status
+            0x29: 1, // Seek
+            0x13: 3, // Read data multi-record
+            0x12: 2, // Read data single-record
+            0x0B: 3, // Write data multi-record
+            0x1B: 3  // Read ID
+          };
+          this.expectedParams8271 = paramCounts[this.cmd8271] ?? 0;
+          if (this.expectedParams8271 === 0) this.exec8271();
+          else this.status8271 = 0x80; // Busy
+          break;
+        case 1: // Parameter register
+          this.params8271.push(val);
+          if (this.params8271.length >= this.expectedParams8271) {
+            this.exec8271();
+          }
+          break;
+        case 2: // Reset register
+          if (val & 1) {
+            this.status8271 = 0x00;
+            this.result8271 = 0x00;
+            this.nmiPending = false;
+          }
+          break;
+        case 4:
+          this.dataReg8271 = val;
+          break;
+      }
+    }
+
+    exec8271() {
+      switch (this.cmd8271) {
+        case 0x2C: // Read drive status
+          this.result8271 = this.discData ? 0x24 : 0x00; // Drive 0 ready + track 0
+          this.status8271 = 0x10;
+          break;
+        case 0x3D: // Read special register
+          this.result8271 = 0x00;
+          this.status8271 = 0x10;
+          break;
+        case 0x13: // Read multi-record: [track, startSector, count+len]
+        case 0x12: {
+          const track = this.params8271[0] || 0;
+          const sector = this.params8271[1] || 0;
+          const count = this.cmd8271 === 0x13 ? (this.params8271[2] & 0x1F) : 1;
+          const lba = track * 10 + sector;
+          const byteStart = lba * 256;
+          const byteLen = count * 256;
+          this.sectorBuffer = [];
+          if (this.discData && byteStart < this.discData.length) {
+            for (let i = 0; i < byteLen; i++) {
+              this.sectorBuffer.push(this.discData[byteStart + i] || 0);
+            }
+          } else {
+            for (let i = 0; i < byteLen; i++) this.sectorBuffer.push(0);
+          }
+          this.sectorIndex = 0;
+          this.status8271 = 0x8C; // Busy + Non-DMA data request
+          this.nmiPending = true;
+          break;
+        }
+        default:
+          this.result8271 = 0x00;
+          this.status8271 = 0x18;
+          break;
+      }
+    }
+  }
+
+  // Helper to encode Welsh BBC BASIC II tokenized lines for the built-in demo disc
+  function encodeWelshBasicProgram(lines) {
+    const tokens = {
+      'ARGRAFFU': 0xF1, 'MODD': 0xEB, 'LLIW': 0xFB, 'AM': 0xE3,
+      'I': 0xB8, 'NESAF': 0xED, 'OS': 0xE7, 'YNA': 0x8C,
+      'CHR$': 0xBD, 'RHEDEG': 0xF9, 'RHESTRU': 0xE9, 'NEWY': 0xCA
+    };
+    const out = [];
+    for (const [lineNum, text] of lines) {
+      let body = text;
+      for (const [kw, tok] of Object.entries(tokens)) {
+        body = body.replace(new RegExp(`\\b${kw.replace('$', '\\$')}`, 'g'), String.fromCharCode(tok));
+      }
+      const lineBytes = [0x0D, (lineNum >> 8) & 0xFF, lineNum & 0xFF, 4 + body.length];
+      for (let i = 0; i < body.length; i++) lineBytes.push(body.charCodeAt(i) & 0xFF);
+      out.push(...lineBytes);
+    }
+    out.push(0x0D, 0xFF); // End of program marker
+    return new Uint8Array(out);
+  }
+
+  // ----------------------------------------------------------------------------
+  // 4. BBC Micro Keyboard Matrix (8 Rows x 10 Columns)
+  // ----------------------------------------------------------------------------
+  class BBCKeyboard {
+    constructor() {
+      // matrix[col] is an 8-bit bitmask of pressed rows (bit=1 means pressed)
+      this.matrix = new Uint8Array(10);
+      this.autoScan = true;
+      this.scanCol = 0;
+      this.capsLock = true;
+      this.shiftLock = false;
+      this.anyKeyInterrupt = false;
+    }
+
+    // BBC Micro physical key coordinates [row, col]
+    static get KEY_MAP() {
+      return {
+        'ShiftLeft': [0, 0], 'ShiftRight': [0, 0],
+        'ControlLeft': [0, 1], 'ControlRight': [0, 1],
+        'CapsLock': [4, 0],
+        'Tab': [6, 0],
+        'Escape': [7, 0],
+        'Digit1': [3, 0], 'Digit2': [3, 1], 'Digit3': [1, 1], 'Digit4': [1, 2],
+        'Digit5': [1, 3], 'Digit6': [3, 4], 'Digit7': [2, 4], 'Digit8': [1, 5],
+        'Digit9': [2, 6], 'Digit0': [2, 7],
+        'Minus': [1, 7], 'Equal': [1, 8], 'Backslash': [7, 8],
+        'Backspace': [5, 9], 'Delete': [5, 9],
+        'KeyQ': [1, 0], 'KeyW': [2, 1], 'KeyE': [2, 2], 'KeyR': [3, 3],
+        'KeyT': [2, 3], 'KeyY': [4, 4], 'KeyU': [3, 5], 'KeyI': [2, 5],
+        'KeyO': [3, 6], 'KeyP': [3, 7],
+        'BracketLeft': [3, 8], 'BracketRight': [5, 8],
+        'Enter': [4, 9],
+        'KeyA': [4, 1], 'KeyS': [5, 1], 'KeyD': [3, 2], 'KeyF': [4, 3],
+        'KeyG': [5, 3], 'KeyH': [5, 4], 'KeyJ': [4, 5], 'KeyK': [4, 6],
+        'KeyL': [5, 6], 'Semicolon': [5, 7], 'Quote': [4, 7],
+        'KeyZ': [6, 1], 'KeyX': [4, 2], 'KeyC': [5, 2], 'KeyV': [6, 3],
+        'KeyB': [6, 4], 'KeyN': [5, 5], 'KeyM': [6, 5],
+        'Comma': [6, 6], 'Period': [6, 7], 'Slash': [6, 8],
+        'Space': [6, 2],
+        'ArrowLeft': [1, 9], 'ArrowRight': [7, 9],
+        'ArrowUp': [3, 9], 'ArrowDown': [2, 9],
+        'End': [6, 9], // COPY key
+        'F1': [2, 0], // f0
+        'F2': [7, 1], // f1
+        'F3': [7, 2], // f2
+        'F4': [7, 3], // f3
+        'F5': [1, 4], // f4
+        'F6': [7, 4], // f5
+        'F7': [7, 5], // f6
+        'F8': [1, 6], // f7
+        'F9': [7, 6], // f8
+        'F10': [7, 7] // f9
+      };
+    }
+
+    setKeyByCode(code, down) {
+      const pos = BBCKeyboard.KEY_MAP[code];
+      if (!pos) return false;
+      const [row, col] = pos;
+      if (down) {
+        this.matrix[col] |= (1 << row);
+        if (row > 0) this.anyKeyInterrupt = true;
+      } else {
+        this.matrix[col] &= ~(1 << row);
+      }
+      return true;
+    }
+
+    setNamedKey(name, down) {
+      const table = {
+        'ESCAPE': [7, 0], 'COPY': [6, 9],
+        'f0': [2, 0], 'f1': [7, 1], 'f2': [7, 2], 'f3': [7, 3], 'f4': [1, 4],
+        'f5': [7, 4], 'f6': [7, 5], 'f7': [1, 6], 'f8': [7, 6], 'f9': [7, 7],
+        'SHIFT': [0, 0]
+      };
+      const pos = table[name];
+      if (!pos) return;
+      const [row, col] = pos;
+      if (down) {
+        this.matrix[col] |= (1 << row);
+        if (row > 0) this.anyKeyInterrupt = true;
+      } else {
+        this.matrix[col] &= ~(1 << row);
+      }
+    }
+
+    // Query row & col (used by System VIA ORA when IC32 bit 3 == 0)
+    isPressed(row, col) {
+      if (col < 0 || col > 9 || row < 0 || row > 7) return false;
+      return ((this.matrix[col] >> row) & 1) !== 0;
+    }
+
+    hasNonModifierKeyDown() {
+      for (let c = 0; c < 10; c++) {
+        // Row 0 contains SHIFT, CTRL, and DIP switches (ignored for CA2 interrupt)
+        if (this.matrix[c] & 0xFE) return true;
+      }
+      return false;
+    }
+
+    tickAutoScan() {
+      if (!this.autoScan) return;
+      this.scanCol = (this.scanCol + 1) % 10;
+      if (this.matrix[this.scanCol] & 0xFE) {
+        this.anyKeyInterrupt = true;
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 5. 6522 VIA Chip (System VIA @ $FE40 & User VIA @ $FE60)
+  // ----------------------------------------------------------------------------
+  class VIA6522 {
+    constructor(isSystemVia, keyboard, soundChip, onLatchChange) {
+      this.isSystemVia = isSystemVia;
+      this.keyboard = keyboard;
+      this.sound = soundChip;
+      this.onLatchChange = onLatchChange;
+      this.reset();
+    }
+
+    reset() {
+      this.orb = 0; this.ora = 0;
+      this.ddrb = 0; this.ddra = 0;
+      this.t1c = 0xFFFF; this.t1l = 0xFFFF;
+      this.t2c = 0xFFFF; this.t2l = 0xFF;
+      this.sr = 0; this.acr = 0; this.pcr = 0;
+      this.ifr = 0; this.ier = 0;
+      this.t1Active = false;
+      this.t2Active = false;
+      this.ic32 = 0xFF; // 8-bit addressable latch on System VIA
+      this.kbdRow = 0;
+      this.kbdCol = 0;
+    }
+
+    updateIRQ() {
+      if (this.ifr & this.ier & 0x7F) {
+        this.ifr |= 0x80;
+      } else {
+        this.ifr &= ~0x80;
+      }
+    }
+
+    get irqAsserted() {
+      return (this.ifr & 0x80) !== 0;
+    }
+
+    setCA1() {
+      this.ifr |= 0x02;
+      this.updateIRQ();
+    }
+
+    setCA2() {
+      this.ifr |= 0x01;
+      this.updateIRQ();
+    }
+
+    tick(cycles) {
+      // VIA timers tick at 1 MHz (half the 2 MHz CPU clock)
+      // Decrement T1
+      this.t1c -= cycles;
+      if (this.t1c < 0) {
+        if (this.t1Active) {
+          this.ifr |= 0x40;
+          this.updateIRQ();
+          if (!(this.acr & 0x40)) {
+            this.t1Active = false;
+          }
+        }
+        const reload = (this.t1l + 2) * 2;
+        this.t1c = ((this.t1c % reload) + reload) % reload;
+      }
+
+      // Decrement T2 (one-shot mode when ACR bit 5 == 0)
+      if (!(this.acr & 0x20)) {
+        this.t2c -= cycles;
+        if (this.t2c < 0) {
+          if (this.t2Active) {
+            this.ifr |= 0x20;
+            this.updateIRQ();
+            this.t2Active = false;
+          }
+          this.t2c += 0x20000;
+        }
+      }
+
+      if (this.isSystemVia && this.keyboard) {
+        this.keyboard.tickAutoScan();
+        if (this.keyboard.anyKeyInterrupt) {
+          this.keyboard.anyKeyInterrupt = false;
+          this.setCA2();
+        }
+      }
+    }
+
+    read(reg) {
+      switch (reg & 0x0F) {
+        case 0x00: // ORB / IRB
+          this.ifr &= ~0x18; // Clear CB1/CB2 flags
+          this.updateIRQ();
+          // Return speech ready (bit 7=1) & joystick buttons (bits 4,5=1)
+          return (this.orb & this.ddrb) | (~this.ddrb & 0xF0);
+        case 0x01: // ORA / IRA (clears CA1/CA2 flags)
+          this.ifr &= ~0x03;
+          this.updateIRQ();
+          return this.readPortA();
+        case 0x02: return this.ddrb;
+        case 0x03: return this.ddra;
+        case 0x04: // T1C-L
+          this.ifr &= ~0x40;
+          this.updateIRQ();
+          return (this.t1c >> 1) & 0xFF;
+        case 0x05: return (this.t1c >> 9) & 0xFF;
+        case 0x06: return this.t1l & 0xFF;
+        case 0x07: return (this.t1l >> 8) & 0xFF;
+        case 0x08: // T2C-L
+          this.ifr &= ~0x20;
+          this.updateIRQ();
+          return (this.t2c >> 1) & 0xFF;
+        case 0x09: return (this.t2c >> 9) & 0xFF;
+        case 0x0A: return this.sr;
+        case 0x0B: return this.acr;
+        case 0x0C: return this.pcr;
+        case 0x0D:
+          this.updateIRQ();
+          return this.ifr;
+        case 0x0E: return this.ier | 0x80;
+        case 0x0F: // ORA no handshake
+          return this.readPortA();
+      }
+      return 0xFF;
+    }
+
+    readPortA() {
+      if (!this.isSystemVia) return (this.ora & this.ddra) | (~this.ddra & 0xFF);
+      // On System VIA, PA0..PA6 select keyboard row/col; PA7 reads key pressed state
+      let val = this.ora & 0x7F;
+      if (!(this.ic32 & 0x08)) {
+        // Keyboard write mode active: check key at (kbdRow, kbdCol)
+        if (this.keyboard.isPressed(this.kbdRow, this.kbdCol)) {
+          val |= 0x80;
+        }
+      }
+      return val;
+    }
+
+    write(reg, val) {
+      switch (reg & 0x0F) {
+        case 0x00: // ORB
+          this.orb = val;
+          this.ifr &= ~0x18;
+          this.updateIRQ();
+          if (this.isSystemVia) {
+            // Bits 0..2 select IC32 addressable latch bit; bit 3 is data value
+            const bit = val & 0x07;
+            const data = (val >> 3) & 1;
+            if (data) this.ic32 |= (1 << bit);
+            else this.ic32 &= ~(1 << bit);
+
+            if (this.keyboard) {
+              this.keyboard.autoScan = (this.ic32 & 0x08) !== 0;
+            }
+            if (bit === 0 && data === 0 && this.sound) {
+              this.sound.write(this.ora);
+            }
+            if (this.onLatchChange) {
+              this.onLatchChange(this.ic32);
+            }
+          }
+          break;
+        case 0x01: // ORA
+          this.ora = val;
+          this.ifr &= ~0x03;
+          this.updateIRQ();
+          if (this.isSystemVia) {
+            this.kbdCol = val & 0x0F;
+            this.kbdRow = (val >> 4) & 0x07;
+          }
+          break;
+        case 0x02: this.ddrb = val; break;
+        case 0x03: this.ddra = val; break;
+        case 0x04:
+        case 0x06:
+          this.t1l = (this.t1l & 0xFF00) | val;
+          break;
+        case 0x05:
+          this.t1l = (this.t1l & 0x00FF) | (val << 8);
+          this.t1c = (this.t1l + 1) * 2;
+          this.t1Active = true;
+          this.ifr &= ~0x40;
+          this.updateIRQ();
+          break;
+        case 0x07:
+          this.t1l = (this.t1l & 0x00FF) | (val << 8);
+          this.ifr &= ~0x40;
+          this.updateIRQ();
+          break;
+        case 0x08:
+          this.t2l = val;
+          break;
+        case 0x09:
+          this.t2c = ((val << 8) | this.t2l) * 2;
+          this.t2Active = true;
+          this.ifr &= ~0x20;
+          this.updateIRQ();
+          break;
+        case 0x0A: this.sr = val; break;
+        case 0x0B: this.acr = val; break;
+        case 0x0C: this.pcr = val; break;
+        case 0x0D:
+          this.ifr &= ~(val & 0x7F);
+          this.updateIRQ();
+          break;
+        case 0x0E:
+          if (val & 0x80) this.ier |= (val & 0x7F);
+          else this.ier &= ~(val & 0x7F);
+          this.updateIRQ();
+          break;
+        case 0x0F:
+          this.ora = val;
+          if (this.isSystemVia) {
+            this.kbdCol = val & 0x0F;
+            this.kbdRow = (val >> 4) & 0x07;
+          }
+          break;
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 6. 6845 CRTC, Video ULA, and SAA5050 Teletext Renderer (Modes 0..7)
+  // ----------------------------------------------------------------------------
+  class BBCVideo {
+    constructor(canvas, ram) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d', { alpha: false });
+      this.imgData = this.ctx.createImageData(640, 512);
+      this.pixels32 = new Uint32Array(this.imgData.data.buffer);
+      this.ram = ram;
+
+      // 6845 CRTC registers
+      this.crtcRegSel = 0;
+      this.crtc = new Uint8Array(18);
+      // Default Mode 7 CRTC state
+      this.crtc[1] = 40;
+      this.crtc[6] = 25;
+      this.crtc[9] = 18;
+      this.crtc[10] = 0x72;
+      this.crtc[11] = 0x13;
+      this.crtc[12] = 0x28; // $7C00 teletext base
+      this.crtc[13] = 0x00;
+
+      // Video ULA
+      this.ulaCtrl = 0x4B; // Mode 7 default
+      this.palette = new Uint8Array(16);
+      this.screenWrapSize = 0x2000; // Driven by IC32 bits 4 & 5
+      this.frameCount = 0;
+
+      // 8 BBC Micro physical RGB colours (ABGR 32-bit little-endian)
+      this.rgb32 = new Uint32Array([
+        0xFF000000, // 0: Black
+        0xFF0000FF, // 1: Red
+        0xFF00FF00, // 2: Green
+        0xFF00FFFF, // 3: Yellow
+        0xFFFF0000, // 4: Blue
+        0xFFFF00FF, // 5: Magenta
+        0xFFFFFF00, // 6: Cyan
+        0xFFFFFFFF  // 7: White
+      ]);
+    }
+
+    writeCRTC(addr, val) {
+      if ((addr & 1) === 0) {
+        this.crtcRegSel = val & 0x1F;
+      } else if (this.crtcRegSel < 18) {
+        this.crtc[this.crtcRegSel] = val;
+      }
+    }
+
+    readCRTC(addr) {
+      if ((addr & 1) === 1 && this.crtcRegSel >= 12 && this.crtcRegSel <= 17) {
+        return this.crtc[this.crtcRegSel];
+      }
+      return 0xFF;
+    }
+
+    writeULA(addr, val) {
+      if ((addr & 1) === 0) {
+        this.ulaCtrl = val;
+      } else {
+        const logical = (val >> 4) & 0x0F;
+        // BBC Video ULA inverts bits 0..2 of physical colour!
+        this.palette[logical] = (val & 0x0F) ^ 0x07;
+      }
+    }
+
+    setWrapLatch(ic32) {
+      // IC32 bits 4 & 5 select hardware scroll wrap size
+      const sel = (ic32 >> 4) & 0x03;
+      const sizes = [0x4000, 0x2000, 0x5000, 0x2800]; // 16K, 8K, 20K, 10K
+      this.screenWrapSize = sizes[sel];
+    }
+
+    getCurrentModeName() {
+      if (this.ulaCtrl & 0x02) return 'MODE 7';
+      const charsPerLine = (this.ulaCtrl >> 2) & 0x03;
+      const fastClock = (this.ulaCtrl & 0x10) !== 0;
+      if (fastClock) {
+        if (charsPerLine === 3) return 'MODE 0/3';
+        if (charsPerLine === 2) return 'MODE 1';
+        if (charsPerLine === 1) return 'MODE 2';
+      } else {
+        if (charsPerLine === 2) return 'MODE 4/6';
+        if (charsPerLine === 1) return 'MODE 5';
+      }
+      return 'BITMAP';
+    }
+
+    renderFrame() {
+      this.frameCount++;
+      const flashPhase = Math.floor(this.frameCount / 25) & 1;
+      const isTeletext = (this.ulaCtrl & 0x02) !== 0;
+
+      if (isTeletext) {
+        this.renderMode7(flashPhase);
+      } else {
+        this.renderBitmap(flashPhase);
+      }
+      this.ctx.putImageData(this.imgData, 0, 0);
+    }
+
+    renderMode7(flashPhase) {
+      // Clear screen to black
+      this.pixels32.fill(this.rgb32[0]);
+
+      const startMa = ((this.crtc[12] & 0x3F) << 8) | this.crtc[13];
+      const cursorMa = ((this.crtc[14] & 0x3F) << 8) | this.crtc[15];
+      const cursorBlink = (this.crtc[10] & 0x60) !== 0x20;
+      const cursorOn = cursorBlink && ((Math.floor(this.frameCount / 16) & 1) === 0);
+
+      // Teletext screen base is $7C00 when MA13=1
+      let baseAddr = (startMa & 0x2000) ? (0x7C00 + (startMa & 0x3FF)) : (startMa & 0x7FFF);
+
+      for (let row = 0; row < 25; row++) {
+        let fg = 7;
+        let bg = 0;
+        let graphicsMode = false;
+        let separated = false;
+        let holdGraphics = false;
+        let flash = false;
+        let conceal = false;
+        let doubleHeight = false;
+        let heldChar = 0x20;
+
+        for (let col = 0; col < 40; col++) {
+          const ma = (startMa + row * 40 + col) & 0x3FFF;
+          const memAddr = 0x7C00 + ((baseAddr - 0x7C00 + row * 40 + col) & 0x3FF);
+          const raw = this.ram[memAddr] & 0x7F;
+          let drawChar = raw;
+
+          if (raw < 0x20) {
+            // SAA5050 Teletext Control Code
+            if (raw >= 0x01 && raw <= 0x07) {
+              fg = raw;
+              graphicsMode = false;
+              conceal = false;
+              heldChar = 0x20;
+            } else if (raw === 0x08) {
+              flash = true;
+            } else if (raw === 0x09) {
+              flash = false;
+            } else if (raw === 0x0C) {
+              doubleHeight = false;
+            } else if (raw === 0x0D) {
+              doubleHeight = true;
+            } else if (raw >= 0x11 && raw <= 0x17) {
+              fg = raw & 0x07;
+              graphicsMode = true;
+              conceal = false;
+            } else if (raw === 0x18) {
+              conceal = true;
+            } else if (raw === 0x19) {
+              separated = false;
+            } else if (raw === 0x1A) {
+              separated = true;
+            } else if (raw === 0x1C) {
+              bg = 0;
+            } else if (raw === 0x1D) {
+              bg = fg;
+            } else if (raw === 0x1E) {
+              holdGraphics = true;
+            } else if (raw === 0x1F) {
+              holdGraphics = false;
+              heldChar = 0x20;
+            }
+            drawChar = (holdGraphics && graphicsMode) ? heldChar : 0x20;
+          } else if (graphicsMode && (raw & 0x20)) {
+            heldChar = raw;
+          }
+
+          const fgCol = this.rgb32[fg];
+          const bgCol = this.rgb32[bg];
+          const hideGlyph = conceal || (flash && flashPhase === 1);
+          const isCursorCell = cursorOn && (((ma & 0x3FF) === (cursorMa & 0x3FF)) || (memAddr === (0x7400 | (cursorMa & 0x7FF))));
+
+          const x0 = col * 16;
+          const y0 = row * 20;
+
+          if (graphicsMode && !hideGlyph && (drawChar & 0x20)) {
+            // Render 2x3 Teletext Sixel Mosaic block
+            const bits = drawChar - 0x20;
+            const b0 = bits & 1, b1 = (bits >> 1) & 1;
+            const b2 = (bits >> 2) & 1, b3 = (bits >> 3) & 1;
+            const b4 = (bits >> 4) & 1, b6 = (bits >> 6) & 1;
+            const cells = [b0, b1, b2, b3, b4, b6];
+            for (let py = 0; py < 20; py++) {
+              const segY = py < 7 ? 0 : (py < 14 ? 1 : 2);
+              const sepY = separated && (py === 6 || py === 13 || py === 19);
+              const rowOff = (y0 + py) * 640 + x0;
+              for (let px = 0; px < 16; px++) {
+                const segX = px < 8 ? 0 : 1;
+                const sepX = separated && (px === 7 || px === 15);
+                const on = !sepX && !sepY && cells[segY * 2 + segX];
+                this.pixels32[rowOff + px] = on ? fgCol : bgCol;
+              }
+            }
+          } else {
+            // Render smoothed 8x8 ASCII glyph stretched to 16x20 teletext cell
+            const glyphBase = (hideGlyph ? 0x20 : drawChar) * 8;
+            for (let py = 0; py < 20; py++) {
+              const gy = Math.min(7, Math.floor((py * 8) / 20));
+              const mask = BBC_FONT_8X8[glyphBase + gy];
+              const rowOff = (y0 + py) * 640 + x0;
+              const cursorLine = isCursorCell && py >= 16;
+              for (let px = 0; px < 16; px++) {
+                const gx = px >> 1;
+                const on = ((mask >> (7 - gx)) & 1) !== 0;
+                const finalOn = cursorLine ? !on : on;
+                this.pixels32[rowOff + px] = finalOn ? fgCol : bgCol;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    renderBitmap(flashPhase) {
+      this.pixels32.fill(this.rgb32[0]);
+      const startMa = ((this.crtc[12] & 0x3F) << 8) | this.crtc[13];
+      const cursorMa = ((this.crtc[14] & 0x3F) << 8) | this.crtc[15];
+      const cursorBlink = (this.crtc[10] & 0x60) !== 0x20;
+      const cursorOn = cursorBlink && ((Math.floor(this.frameCount / 16) & 1) === 0);
+
+      const charsPerLine = (this.ulaCtrl >> 2) & 0x03; // 3=80, 2=40, 1=20
+      const cols = charsPerLine === 3 ? 80 : (charsPerLine === 2 ? 40 : 20);
+      const rows = Math.min(32, this.crtc[6] || 32);
+      const scanlinesPerRow = (this.crtc[9] & 0x1F) + 1;
+      const bytesPerChar = scanlinesPerRow <= 8 ? 8 : 8;
+      const baseRam = (startMa << 3) & 0x7FFF;
+      const wrapBase = 0x8000 - this.screenWrapSize;
+
+      // Precompute 16-entry palette with flash
+      const pal32 = new Uint32Array(16);
+      for (let i = 0; i < 16; i++) {
+        let phys = this.palette[i];
+        if ((phys & 0x08) && flashPhase === 1) {
+          phys ^= 0x07;
+        }
+        pal32[i] = this.rgb32[phys & 0x07];
+      }
+
+      const pixelScaleX = 640 / (cols * 8);
+      const pixelScaleY = 512 / (rows * scanlinesPerRow);
+
+      let addr = baseRam;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ma = (startMa + r * cols + c) & 0x3FFF;
+          const isCursorCell = cursorOn && (ma === (cursorMa & 0x3FFF));
+
+          for (let sl = 0; sl < scanlinesPerRow; sl++) {
+            const byte = sl < 8 ? this.ram[(addr + sl) & 0x7FFF] : 0;
+            const yStart = Math.floor((r * scanlinesPerRow + sl) * pixelScaleY);
+            const yEnd = Math.min(512, Math.floor((r * scanlinesPerRow + sl + 1) * pixelScaleY));
+
+            for (let bit = 0; bit < 8; bit++) {
+              // Video ULA bit interleaving for 1bpp / 2bpp / 4bpp
+              let logical = 0;
+              if (cols === 80 || (cols === 40 && !(this.ulaCtrl & 0x10))) {
+                // 1bpp (Modes 0, 3, 4, 6)
+                logical = ((byte >> (7 - bit)) & 1) ? 7 : 0;
+              } else if (cols === 40 || (cols === 20 && !(this.ulaCtrl & 0x10))) {
+                // 2bpp (Modes 1, 5)
+                const b = bit >> 1;
+                const hi = (byte >> (7 - b)) & 1;
+                const lo = (byte >> (3 - b)) & 1;
+                logical = (hi << 1) | lo;
+              } else {
+                // 4bpp (Mode 2)
+                const b = bit >> 2;
+                const b3 = (byte >> (7 - b)) & 1;
+                const b2 = (byte >> (5 - b)) & 1;
+                const b1 = (byte >> (3 - b)) & 1;
+                const b0 = (byte >> (1 - b)) & 1;
+                logical = (b3 << 3) | (b2 << 2) | (b1 << 1) | b0;
+              }
+
+              let col32 = pal32[logical];
+              if (isCursorCell && sl >= (this.crtc[10] & 0x1F) && sl <= (this.crtc[11] & 0x1F)) {
+                col32 ^= 0x00FFFFFF;
+              }
+
+              const xStart = Math.floor((c * 8 + bit) * pixelScaleX);
+              const xEnd = Math.min(640, Math.floor((c * 8 + bit + 1) * pixelScaleX));
+              for (let py = yStart; py < yEnd; py++) {
+                const rowOff = py * 640;
+                for (let px = xStart; px < xEnd; px++) {
+                  this.pixels32[rowOff + px] = col32;
+                }
+              }
+            }
+          }
+          addr += bytesPerChar;
+          if (addr >= 0x8000) addr = wrapBase + (addr - 0x8000);
+        }
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 7. Complete NMOS 6502 CPU Core (All official opcodes + BCD + JMP wrap)
+  // ----------------------------------------------------------------------------
+  class CPU6502 {
+    constructor(bus) {
+      this.bus = bus;
+      this.a = 0;
+      this.x = 0;
+      this.y = 0;
+      this.sp = 0xFD;
+      this.pc = 0x0000;
+      this.p = 0x24; // NV-BDIZC
+      this.cycles = 0;
+      this.nmiPrev = false;
+
+      this.C = 0x01; this.Z = 0x02; this.I = 0x04; this.D = 0x08;
+      this.B = 0x10; this.U = 0x20; this.V = 0x40; this.N = 0x80;
+    }
+
+    reset() {
+      this.sp = 0xFD;
+      this.p = 0x24;
+      this.pc = this.read16(0xFFFC);
+      this.cycles += 7;
+    }
+
+    read(addr) { return this.bus.read(addr & 0xFFFF); }
+    write(addr, val) { this.bus.write(addr & 0xFFFF, val & 0xFF); }
+    read16(addr) { return this.read(addr) | (this.read((addr + 1) & 0xFFFF) << 8); }
+    read16zp(zp) { return this.read(zp & 0xFF) | (this.read((zp + 1) & 0xFF) << 8); }
+
+    fetch() {
+      const v = this.read(this.pc);
+      this.pc = (this.pc + 1) & 0xFFFF;
+      return v;
+    }
+
+    fetch16() {
+      const lo = this.fetch();
+      const hi = this.fetch();
+      return lo | (hi << 8);
+    }
+
+    push(val) {
+      this.write(0x0100 | this.sp, val);
+      this.sp = (this.sp - 1) & 0xFF;
+    }
+
+    pop() {
+      this.sp = (this.sp + 1) & 0xFF;
+      return this.read(0x0100 | this.sp);
+    }
+
+    push16(val) {
+      this.push((val >> 8) & 0xFF);
+      this.push(val & 0xFF);
+    }
+
+    pop16() {
+      const lo = this.pop();
+      const hi = this.pop();
+      return lo | (hi << 8);
+    }
+
+    setFlag(mask, cond) {
+      if (cond) this.p |= mask;
+      else this.p &= ~mask;
+    }
+
+    nz(val) {
+      val &= 0xFF;
+      this.setFlag(this.Z, val === 0);
+      this.setFlag(this.N, (val & 0x80) !== 0);
+      return val;
+    }
+
+    triggerNMI() {
+      this.push16(this.pc);
+      this.push((this.p & ~this.B) | this.U);
+      this.setFlag(this.I, true);
+      this.pc = this.read16(0xFFFA);
+      this.cycles += 7;
+    }
+
+    triggerIRQ() {
+      if (this.p & this.I) return;
+      this.push16(this.pc);
+      this.push((this.p & ~this.B) | this.U);
+      this.setFlag(this.I, true);
+      this.pc = this.read16(0xFFFE);
+      this.cycles += 7;
+    }
+
+    adc(val) {
+      const c = this.p & this.C;
+      if (this.p & this.D) {
+        let lo = (this.a & 0x0F) + (val & 0x0F) + c;
+        let hi = (this.a & 0xF0) + (val & 0xF0);
+        if (lo > 0x09) { lo += 0x06; hi += 0x10; }
+        this.setFlag(this.V, (~(this.a ^ val) & (this.a ^ hi) & 0x80) !== 0);
+        if (hi > 0x90) hi += 0x60;
+        this.setFlag(this.C, hi > 0xFF);
+        this.a = this.nz((hi & 0xF0) | (lo & 0x0F));
+      } else {
+        const res = this.a + val + c;
+        this.setFlag(this.C, res > 0xFF);
+        this.setFlag(this.V, (~(this.a ^ val) & (this.a ^ res) & 0x80) !== 0);
+        this.a = this.nz(res);
+      }
+    }
+
+    sbc(val) {
+      if (this.p & this.D) {
+        const c = (this.p & this.C) ? 0 : 1;
+        let lo = (this.a & 0x0F) - (val & 0x0F) - c;
+        let hi = (this.a & 0xF0) - (val & 0xF0);
+        if (lo < 0) { lo -= 0x06; hi -= 0x10; }
+        if (hi < 0) hi -= 0x60;
+        const bin = this.a - val - c;
+        this.setFlag(this.C, bin >= 0);
+        this.setFlag(this.V, ((this.a ^ val) & (this.a ^ bin) & 0x80) !== 0);
+        this.a = this.nz((hi & 0xF0) | (lo & 0x0F));
+      } else {
+        this.adc(val ^ 0xFF);
+      }
+    }
+
+    cmp(reg, val) {
+      const res = reg - val;
+      this.setFlag(this.C, reg >= val);
+      this.nz(res);
+    }
+
+    branch(cond) {
+      let off = this.fetch();
+      if (cond) {
+        if (off & 0x80) off -= 0x100;
+        const oldPc = this.pc;
+        this.pc = (this.pc + off) & 0xFFFF;
+        this.cycles += ((oldPc & 0xFF00) !== (this.pc & 0xFF00)) ? 2 : 1;
+      }
+    }
+
+    // Addressing helpers
+    zp() { return this.fetch(); }
+    zpx() { return (this.fetch() + this.x) & 0xFF; }
+    zpy() { return (this.fetch() + this.y) & 0xFF; }
+    abs() { return this.fetch16(); }
+    abx(pen = false) {
+      const base = this.fetch16();
+      const addr = (base + this.x) & 0xFFFF;
+      if (pen && ((base & 0xFF00) !== (addr & 0xFF00))) this.cycles++;
+      return addr;
+    }
+    aby(pen = false) {
+      const base = this.fetch16();
+      const addr = (base + this.y) & 0xFFFF;
+      if (pen && ((base & 0xFF00) !== (addr & 0xFF00))) this.cycles++;
+      return addr;
+    }
+    izx() { return this.read16zp((this.fetch() + this.x) & 0xFF); }
+    izy(pen = false) {
+      const base = this.read16zp(this.fetch());
+      const addr = (base + this.y) & 0xFFFF;
+      if (pen && ((base & 0xFF00) !== (addr & 0xFF00))) this.cycles++;
+      return addr;
+    }
+
+    step() {
+      // Optional OS hook (used when built-in compatibility firmware is active)
+      if (this.bus.onBeforeInstruction && this.bus.onBeforeInstruction(this)) {
+        return 4;
+      }
+
+      const startCycles = this.cycles;
+      const op = this.fetch();
+      let addr, v;
+
+      switch (op) {
+        // BRK
+        case 0x00:
+          this.pc = (this.pc + 1) & 0xFFFF;
+          this.push16(this.pc);
+          this.push(this.p | this.B | this.U);
+          this.setFlag(this.I, true);
+          this.pc = this.read16(0xFFFE);
+          this.cycles += 7;
+          break;
+
+        // ORA
+        case 0x01: this.a = this.nz(this.a | this.read(this.izx())); this.cycles += 6; break;
+        case 0x05: this.a = this.nz(this.a | this.read(this.zp())); this.cycles += 3; break;
+        case 0x09: this.a = this.nz(this.a | this.fetch()); this.cycles += 2; break;
+        case 0x0D: this.a = this.nz(this.a | this.read(this.abs())); this.cycles += 4; break;
+        case 0x11: this.a = this.nz(this.a | this.read(this.izy(true))); this.cycles += 5; break;
+        case 0x15: this.a = this.nz(this.a | this.read(this.zpx())); this.cycles += 4; break;
+        case 0x19: this.a = this.nz(this.a | this.read(this.aby(true))); this.cycles += 4; break;
+        case 0x1D: this.a = this.nz(this.a | this.read(this.abx(true))); this.cycles += 4; break;
+
+        // ASL
+        case 0x06: addr = this.zp(); v = this.read(addr); this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz(v << 1)); this.cycles += 5; break;
+        case 0x0A: this.setFlag(this.C, (this.a & 0x80) !== 0); this.a = this.nz(this.a << 1); this.cycles += 2; break;
+        case 0x0E: addr = this.abs(); v = this.read(addr); this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz(v << 1)); this.cycles += 6; break;
+        case 0x16: addr = this.zpx(); v = this.read(addr); this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz(v << 1)); this.cycles += 6; break;
+        case 0x1E: addr = this.abx(); v = this.read(addr); this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz(v << 1)); this.cycles += 7; break;
+
+        // Stack & Flags
+        case 0x08: this.push(this.p | this.B | this.U); this.cycles += 3; break;
+        case 0x28: this.p = (this.pop() & ~this.B) | this.U; this.cycles += 4; break;
+        case 0x48: this.push(this.a); this.cycles += 3; break;
+        case 0x68: this.a = this.nz(this.pop()); this.cycles += 4; break;
+        case 0x18: this.setFlag(this.C, false); this.cycles += 2; break;
+        case 0x38: this.setFlag(this.C, true); this.cycles += 2; break;
+        case 0x58: this.setFlag(this.I, false); this.cycles += 2; break;
+        case 0x78: this.setFlag(this.I, true); this.cycles += 2; break;
+        case 0xB8: this.setFlag(this.V, false); this.cycles += 2; break;
+        case 0xD8: this.setFlag(this.D, false); this.cycles += 2; break;
+        case 0xF8: this.setFlag(this.D, true); this.cycles += 2; break;
+
+        // Branches
+        case 0x10: this.branch(!(this.p & this.N)); this.cycles += 2; break;
+        case 0x30: this.branch((this.p & this.N) !== 0); this.cycles += 2; break;
+        case 0x50: this.branch(!(this.p & this.V)); this.cycles += 2; break;
+        case 0x70: this.branch((this.p & this.V) !== 0); this.cycles += 2; break;
+        case 0x90: this.branch(!(this.p & this.C)); this.cycles += 2; break;
+        case 0xB0: this.branch((this.p & this.C) !== 0); this.cycles += 2; break;
+        case 0xD0: this.branch(!(this.p & this.Z)); this.cycles += 2; break;
+        case 0xF0: this.branch((this.p & this.Z) !== 0); this.cycles += 2; break;
+
+        // JSR / RTI / RTS / JMP
+        case 0x20:
+          addr = this.fetch16();
+          this.push16((this.pc - 1) & 0xFFFF);
+          this.pc = addr;
+          this.cycles += 6;
+          break;
+        case 0x40:
+          this.p = (this.pop() & ~this.B) | this.U;
+          this.pc = this.pop16();
+          this.cycles += 6;
+          break;
+        case 0x60:
+          this.pc = (this.pop16() + 1) & 0xFFFF;
+          this.cycles += 6;
+          break;
+        case 0x4C:
+          this.pc = this.fetch16();
+          this.cycles += 3;
+          break;
+        case 0x6C: {
+          const ptr = this.fetch16();
+          const hiAddr = (ptr & 0xFF00) | ((ptr + 1) & 0x00FF);
+          this.pc = this.read(ptr) | (this.read(hiAddr) << 8);
+          this.cycles += 5;
+          break;
+        }
+
+        // BIT
+        case 0x24:
+          v = this.read(this.zp());
+          this.setFlag(this.Z, (this.a & v) === 0);
+          this.setFlag(this.V, (v & 0x40) !== 0);
+          this.setFlag(this.N, (v & 0x80) !== 0);
+          this.cycles += 3;
+          break;
+        case 0x2C:
+          v = this.read(this.abs());
+          this.setFlag(this.Z, (this.a & v) === 0);
+          this.setFlag(this.V, (v & 0x40) !== 0);
+          this.setFlag(this.N, (v & 0x80) !== 0);
+          this.cycles += 4;
+          break;
+
+        // AND
+        case 0x21: this.a = this.nz(this.a & this.read(this.izx())); this.cycles += 6; break;
+        case 0x25: this.a = this.nz(this.a & this.read(this.zp())); this.cycles += 3; break;
+        case 0x29: this.a = this.nz(this.a & this.fetch()); this.cycles += 2; break;
+        case 0x2D: this.a = this.nz(this.a & this.read(this.abs())); this.cycles += 4; break;
+        case 0x31: this.a = this.nz(this.a & this.read(this.izy(true))); this.cycles += 5; break;
+        case 0x35: this.a = this.nz(this.a & this.read(this.zpx())); this.cycles += 4; break;
+        case 0x39: this.a = this.nz(this.a & this.read(this.aby(true))); this.cycles += 4; break;
+        case 0x3D: this.a = this.nz(this.a & this.read(this.abx(true))); this.cycles += 4; break;
+
+        // ROL
+        case 0x26: addr = this.zp(); v = this.read(addr); const c1 = this.p & this.C; this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz((v << 1) | c1)); this.cycles += 5; break;
+        case 0x2A: { const c = this.p & this.C; this.setFlag(this.C, (this.a & 0x80) !== 0); this.a = this.nz((this.a << 1) | c); this.cycles += 2; break; }
+        case 0x2E: addr = this.abs(); v = this.read(addr); const c2 = this.p & this.C; this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz((v << 1) | c2)); this.cycles += 6; break;
+        case 0x36: addr = this.zpx(); v = this.read(addr); const c3 = this.p & this.C; this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz((v << 1) | c3)); this.cycles += 6; break;
+        case 0x3E: addr = this.abx(); v = this.read(addr); const c4 = this.p & this.C; this.setFlag(this.C, (v & 0x80) !== 0); this.write(addr, this.nz((v << 1) | c4)); this.cycles += 7; break;
+
+        // EOR
+        case 0x41: this.a = this.nz(this.a ^ this.read(this.izx())); this.cycles += 6; break;
+        case 0x45: this.a = this.nz(this.a ^ this.read(this.zp())); this.cycles += 3; break;
+        case 0x49: this.a = this.nz(this.a ^ this.fetch()); this.cycles += 2; break;
+        case 0x4D: this.a = this.nz(this.a ^ this.read(this.abs())); this.cycles += 4; break;
+        case 0x51: this.a = this.nz(this.a ^ this.read(this.izy(true))); this.cycles += 5; break;
+        case 0x55: this.a = this.nz(this.a ^ this.read(this.zpx())); this.cycles += 4; break;
+        case 0x59: this.a = this.nz(this.a ^ this.read(this.aby(true))); this.cycles += 4; break;
+        case 0x5D: this.a = this.nz(this.a ^ this.read(this.abx(true))); this.cycles += 4; break;
+
+        // LSR
+        case 0x46: addr = this.zp(); v = this.read(addr); this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz(v >> 1)); this.cycles += 5; break;
+        case 0x4A: this.setFlag(this.C, (this.a & 1) !== 0); this.a = this.nz(this.a >> 1); this.cycles += 2; break;
+        case 0x4E: addr = this.abs(); v = this.read(addr); this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz(v >> 1)); this.cycles += 6; break;
+        case 0x56: addr = this.zpx(); v = this.read(addr); this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz(v >> 1)); this.cycles += 6; break;
+        case 0x5E: addr = this.abx(); v = this.read(addr); this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz(v >> 1)); this.cycles += 7; break;
+
+        // ADC
+        case 0x61: this.adc(this.read(this.izx())); this.cycles += 6; break;
+        case 0x65: this.adc(this.read(this.zp())); this.cycles += 3; break;
+        case 0x69: this.adc(this.fetch()); this.cycles += 2; break;
+        case 0x6D: this.adc(this.read(this.abs())); this.cycles += 4; break;
+        case 0x71: this.adc(this.read(this.izy(true))); this.cycles += 5; break;
+        case 0x75: this.adc(this.read(this.zpx())); this.cycles += 4; break;
+        case 0x79: this.adc(this.read(this.aby(true))); this.cycles += 4; break;
+        case 0x7D: this.adc(this.read(this.abx(true))); this.cycles += 4; break;
+
+        // ROR
+        case 0x66: addr = this.zp(); v = this.read(addr); const r1 = (this.p & this.C) << 7; this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz((v >> 1) | r1)); this.cycles += 5; break;
+        case 0x6A: { const r = (this.p & this.C) << 7; this.setFlag(this.C, (this.a & 1) !== 0); this.a = this.nz((this.a >> 1) | r); this.cycles += 2; break; }
+        case 0x6E: addr = this.abs(); v = this.read(addr); const r2 = (this.p & this.C) << 7; this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz((v >> 1) | r2)); this.cycles += 6; break;
+        case 0x76: addr = this.zpx(); v = this.read(addr); const r3 = (this.p & this.C) << 7; this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz((v >> 1) | r3)); this.cycles += 6; break;
+        case 0x7E: addr = this.abx(); v = this.read(addr); const r4 = (this.p & this.C) << 7; this.setFlag(this.C, (v & 1) !== 0); this.write(addr, this.nz((v >> 1) | r4)); this.cycles += 7; break;
+
+        // STA / STX / STY
+        case 0x81: this.write(this.izx(), this.a); this.cycles += 6; break;
+        case 0x85: this.write(this.zp(), this.a); this.cycles += 3; break;
+        case 0x8D: this.write(this.abs(), this.a); this.cycles += 4; break;
+        case 0x91: this.write(this.izy(), this.a); this.cycles += 6; break;
+        case 0x95: this.write(this.zpx(), this.a); this.cycles += 4; break;
+        case 0x99: this.write(this.aby(), this.a); this.cycles += 5; break;
+        case 0x9D: this.write(this.abx(), this.a); this.cycles += 5; break;
+
+        case 0x86: this.write(this.zp(), this.x); this.cycles += 3; break;
+        case 0x8E: this.write(this.abs(), this.x); this.cycles += 4; break;
+        case 0x96: this.write(this.zpy(), this.x); this.cycles += 4; break;
+
+        case 0x84: this.write(this.zp(), this.y); this.cycles += 3; break;
+        case 0x8C: this.write(this.abs(), this.y); this.cycles += 4; break;
+        case 0x94: this.write(this.zpx(), this.y); this.cycles += 4; break;
+
+        // Transfers & Reg Inc/Dec
+        case 0x8A: this.a = this.nz(this.x); this.cycles += 2; break;
+        case 0x98: this.a = this.nz(this.y); this.cycles += 2; break;
+        case 0x9A: this.sp = this.x; this.cycles += 2; break;
+        case 0xA8: this.y = this.nz(this.a); this.cycles += 2; break;
+        case 0xAA: this.x = this.nz(this.a); this.cycles += 2; break;
+        case 0xBA: this.x = this.nz(this.sp); this.cycles += 2; break;
+        case 0xCA: this.x = this.nz(this.x - 1); this.cycles += 2; break;
+        case 0x88: this.y = this.nz(this.y - 1); this.cycles += 2; break;
+        case 0xE8: this.x = this.nz(this.x + 1); this.cycles += 2; break;
+        case 0xC8: this.y = this.nz(this.y + 1); this.cycles += 2; break;
+
+        // LDA / LDX / LDY
+        case 0xA1: this.a = this.nz(this.read(this.izx())); this.cycles += 6; break;
+        case 0xA5: this.a = this.nz(this.read(this.zp())); this.cycles += 3; break;
+        case 0xA9: this.a = this.nz(this.fetch()); this.cycles += 2; break;
+        case 0xAD: this.a = this.nz(this.read(this.abs())); this.cycles += 4; break;
+        case 0xB1: this.a = this.nz(this.read(this.izy(true))); this.cycles += 5; break;
+        case 0xB5: this.a = this.nz(this.read(this.zpx())); this.cycles += 4; break;
+        case 0xB9: this.a = this.nz(this.read(this.aby(true))); this.cycles += 4; break;
+        case 0xBD: this.a = this.nz(this.read(this.abx(true))); this.cycles += 4; break;
+
+        case 0xA2: this.x = this.nz(this.fetch()); this.cycles += 2; break;
+        case 0xA6: this.x = this.nz(this.read(this.zp())); this.cycles += 3; break;
+        case 0xAE: this.x = this.nz(this.read(this.abs())); this.cycles += 4; break;
+        case 0xB6: this.x = this.nz(this.read(this.zpy())); this.cycles += 4; break;
+        case 0xBE: this.x = this.nz(this.read(this.aby(true))); this.cycles += 4; break;
+
+        case 0xA0: this.y = this.nz(this.fetch()); this.cycles += 2; break;
+        case 0xA4: this.y = this.nz(this.read(this.zp())); this.cycles += 3; break;
+        case 0xAC: this.y = this.nz(this.read(this.abs())); this.cycles += 4; break;
+        case 0xB4: this.y = this.nz(this.read(this.zpx())); this.cycles += 4; break;
+        case 0xBC: this.y = this.nz(this.read(this.abx(true))); this.cycles += 4; break;
+
+        // CMP / CPX / CPY
+        case 0xC1: this.cmp(this.a, this.read(this.izx())); this.cycles += 6; break;
+        case 0xC5: this.cmp(this.a, this.read(this.zp())); this.cycles += 3; break;
+        case 0xC9: this.cmp(this.a, this.fetch()); this.cycles += 2; break;
+        case 0xCD: this.cmp(this.a, this.read(this.abs())); this.cycles += 4; break;
+        case 0xD1: this.cmp(this.a, this.read(this.izy(true))); this.cycles += 5; break;
+        case 0xD5: this.cmp(this.a, this.read(this.zpx())); this.cycles += 4; break;
+        case 0xD9: this.cmp(this.a, this.read(this.aby(true))); this.cycles += 4; break;
+        case 0xDD: this.cmp(this.a, this.read(this.abx(true))); this.cycles += 4; break;
+
+        case 0xE0: this.cmp(this.x, this.fetch()); this.cycles += 2; break;
+        case 0xE4: this.cmp(this.x, this.read(this.zp())); this.cycles += 3; break;
+        case 0xEC: this.cmp(this.x, this.read(this.abs())); this.cycles += 4; break;
+
+        case 0xC0: this.cmp(this.y, this.fetch()); this.cycles += 2; break;
+        case 0xC4: this.cmp(this.y, this.read(this.zp())); this.cycles += 3; break;
+        case 0xCC: this.cmp(this.y, this.read(this.abs())); this.cycles += 4; break;
+
+        // DEC / INC Memory
+        case 0xC6: addr = this.zp(); this.write(addr, this.nz(this.read(addr) - 1)); this.cycles += 5; break;
+        case 0xCE: addr = this.abs(); this.write(addr, this.nz(this.read(addr) - 1)); this.cycles += 6; break;
+        case 0xD6: addr = this.zpx(); this.write(addr, this.nz(this.read(addr) - 1)); this.cycles += 6; break;
+        case 0xDE: addr = this.abx(); this.write(addr, this.nz(this.read(addr) - 1)); this.cycles += 7; break;
+
+        case 0xE6: addr = this.zp(); this.write(addr, this.nz(this.read(addr) + 1)); this.cycles += 5; break;
+        case 0xEE: addr = this.abs(); this.write(addr, this.nz(this.read(addr) + 1)); this.cycles += 6; break;
+        case 0xF6: addr = this.zpx(); this.write(addr, this.nz(this.read(addr) + 1)); this.cycles += 6; break;
+        case 0xFE: addr = this.abx(); this.write(addr, this.nz(this.read(addr) + 1)); this.cycles += 7; break;
+
+        // SBC
+        case 0xE1: this.sbc(this.read(this.izx())); this.cycles += 6; break;
+        case 0xE5: this.sbc(this.read(this.zp())); this.cycles += 3; break;
+        case 0xE9: case 0xEB: this.sbc(this.fetch()); this.cycles += 2; break;
+        case 0xED: this.sbc(this.read(this.abs())); this.cycles += 4; break;
+        case 0xF1: this.sbc(this.read(this.izy(true))); this.cycles += 5; break;
+        case 0xF5: this.sbc(this.read(this.zpx())); this.cycles += 4; break;
+        case 0xF9: this.sbc(this.read(this.aby(true))); this.cycles += 4; break;
+        case 0xFD: this.sbc(this.read(this.abx(true))); this.cycles += 4; break;
+
+        // NOP & common undocumented multi-byte NOPs/LAX
+        case 0xEA: case 0x1A: case 0x3A: case 0x5A: case 0x7A: case 0xDA: case 0xFA:
+          this.cycles += 2;
+          break;
+        case 0x80: case 0x82: case 0x89: case 0xC2: case 0xE2:
+          this.fetch(); this.cycles += 2;
+          break;
+        case 0x04: case 0x44: case 0x64:
+          this.fetch(); this.cycles += 3;
+          break;
+        case 0x14: case 0x34: case 0x54: case 0x74: case 0xD4: case 0xF4:
+          this.fetch(); this.cycles += 4;
+          break;
+        case 0x0C:
+          this.fetch16(); this.cycles += 4;
+          break;
+        case 0x1C: case 0x3C: case 0x5C: case 0x7C: case 0xDC: case 0xFC:
+          this.abx(true); this.cycles += 4;
+          break;
+        case 0xA7: v = this.read(this.zp()); this.a = this.x = this.nz(v); this.cycles += 3; break;
+        case 0xB7: v = this.read(this.zpy()); this.a = this.x = this.nz(v); this.cycles += 4; break;
+        case 0xAF: v = this.read(this.abs()); this.a = this.x = this.nz(v); this.cycles += 4; break;
+        case 0xBF: v = this.read(this.aby(true)); this.a = this.x = this.nz(v); this.cycles += 4; break;
+        case 0xA3: v = this.read(this.izx()); this.a = this.x = this.nz(v); this.cycles += 6; break;
+        case 0xB3: v = this.read(this.izy(true)); this.a = this.x = this.nz(v); this.cycles += 5; break;
+
+        default:
+          this.cycles += 2;
+          break;
+      }
+
+      return this.cycles - startCycles;
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 8. Built-In Compatible MOS + Welsh BBC BASIC II Runtime (Pre-ROM Fallback)
+  // ----------------------------------------------------------------------------
+  // Runs seamlessly until real 16KB OS 1.20 / BASICIIWELSH.ROM binaries are dropped in!
+  class BuiltInWelshBasicFirmware {
+    constructor(machine) {
+      this.m = machine;
+      this.cursorX = 0;
+      this.cursorY = 0;
+      this.lineBuf = '';
+      this.program = new Map(); // lineNum -> string
+      this.vars = Object.create(null);
+      this.keyQueue = [];
+      this.active = true;
+    }
+
+    boot() {
+      if (!this.active) return;
+      this.m.video.ulaCtrl = 0x4B; // Mode 7
+      this.m.ram.fill(0x20, 0x7C00, 0x8000);
+      this.cursorX = 0;
+      this.cursorY = 0;
+      this.printLine('\x86BBC Computer 32K');
+      this.printLine('');
+      this.printLine('\x83Acorn OS 1.20 / DFS');
+      this.printLine('');
+      this.printLine('\x82BASIC II CYMRAEG (Welsh)');
+      this.printLine('');
+      this.printPrompt();
+    }
+
+    printPrompt() {
+      this.writeStr('>');
+      this.updateHardwareCursor();
+    }
+
+    updateHardwareCursor() {
+      const ma = 0x2800 + this.cursorY * 40 + this.cursorX;
+      this.m.video.crtc[14] = (ma >> 8) & 0x3F;
+      this.m.video.crtc[15] = ma & 0xFF;
+    }
+
+    scrollUp() {
+      for (let r = 0; r < 24; r++) {
+        const dst = 0x7C00 + r * 40;
+        const src = 0x7C00 + (r + 1) * 40;
+        this.m.ram.copyWithin(dst, src, src + 40);
+      }
+      this.m.ram.fill(0x20, 0x7C00 + 24 * 40, 0x7C00 + 25 * 40);
+      this.cursorY = 24;
+    }
+
+    putChar(ch) {
+      if (ch === '\r' || ch === '\n') {
+        this.cursorX = 0;
+        this.cursorY++;
+        if (this.cursorY >= 25) this.scrollUp();
+        this.updateHardwareCursor();
+        return;
+      }
+      if (ch === '\b') {
+        if (this.cursorX > 0) {
+          this.cursorX--;
+          this.m.ram[0x7C00 + this.cursorY * 40 + this.cursorX] = 0x20;
+        }
+        this.updateHardwareCursor();
+        return;
+      }
+      const code = ch.charCodeAt(0) & 0xFF;
+      this.m.ram[0x7C00 + this.cursorY * 40 + this.cursorX] = code;
+      this.cursorX++;
+      if (this.cursorX >= 40) {
+        this.cursorX = 0;
+        this.cursorY++;
+        if (this.cursorY >= 25) this.scrollUp();
+      }
+      this.updateHardwareCursor();
+    }
+
+    writeStr(s) {
+      for (let i = 0; i < s.length; i++) this.putChar(s[i]);
+    }
+
+    printLine(s) {
+      this.writeStr(s + '\r');
+    }
+
+    feedChar(ch) {
+      if (!this.active) return;
+      if (ch === '\r') {
+        this.putChar('\r');
+        const cmd = this.lineBuf.trim();
+        this.lineBuf = '';
+        if (cmd.length > 0) this.executeLine(cmd);
+        this.printPrompt();
+      } else if (ch === '\b') {
+        if (this.lineBuf.length > 0) {
+          this.lineBuf = this.lineBuf.slice(0, -1);
+          this.putChar('\b');
+        }
+      } else if (ch.length === 1 && ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) < 127) {
+        this.lineBuf += ch;
+        this.putChar(ch);
+      }
+    }
+
+    executeLine(raw) {
+      // Check if numbered program line
+      const numMatch = raw.match(/^(\d+)\s*(.*)$/);
+      if (numMatch) {
+        const ln = parseInt(numMatch[1], 10);
+        const body = numMatch[2].trim();
+        if (!body) this.program.delete(ln);
+        else this.program.set(ln, body);
+        return;
+      }
+      this.runStatement(raw);
+    }
+
+    runStatement(stmt) {
+      const up = stmt.toUpperCase();
+
+      // OS Star Commands (*CAT, *RUN, *HELP, *FX)
+      if (up.startsWith('*')) {
+        const star = up.slice(1).trim();
+        if (star === 'CAT' || star === '.') {
+          this.printLine(`\x86${this.m.fdc.discName || 'NO DISC'} (${this.m.fdc.discType})`);
+          if (this.m.fdc.files.length === 0) {
+            this.printLine('Empty catalogue');
+          } else {
+            const names = this.m.fdc.files.map(f => f.name.padEnd(11, ' '));
+            for (let i = 0; i < names.length; i += 3) {
+              this.printLine(names.slice(i, i + 3).join(' '));
+            }
+          }
+          return;
+        }
+        if (star === 'HELP') {
+          this.printLine('\x83OS 1.20 / BASIC II CYMRAEG 1982');
+          this.printLine('  DFS / ADFS 1.30');
+          return;
+        }
+        if (star.startsWith('RUN ') || star.startsWith('EXEC ')) {
+          const fname = star.split(/\s+/)[1]?.replace(/"/g, '') || '';
+          this.loadAndRunFile(fname);
+          return;
+        }
+        this.printLine('\x81Bad command');
+        return;
+      }
+
+      // CHAIN "file"
+      if (up.startsWith('CHAIN')) {
+        const m = stmt.match(/CHAIN\s+"?([^"]+)"?/i);
+        if (m) this.loadAndRunFile(m[1].trim());
+        return;
+      }
+
+      // NEW / NEWY
+      if (up === 'NEW' || up === 'NEWY') {
+        this.program.clear();
+        this.vars = Object.create(null);
+        return;
+      }
+
+      // LIST / RHESTRU
+      if (up === 'LIST' || up === 'RHESTRU') {
+        const keys = [...this.program.keys()].sort((a, b) => a - b);
+        for (const k of keys) {
+          this.printLine(`${String(k).padStart(4, ' ')} ${this.program.get(k)}`);
+        }
+        return;
+      }
+
+      // RUN / RHEDEG
+      if (up === 'RUN' || up === 'RHEDEG') {
+        this.runStoredProgram();
+        return;
+      }
+
+      // MODE / MODD
+      if (up.startsWith('MODE ') || up.startsWith('MODD ')) {
+        const mode = parseInt(up.split(/\s+/)[1], 10);
+        this.m.ram.fill(0x20, 0x7C00, 0x8000);
+        this.cursorX = 0;
+        this.cursorY = 0;
+        if (mode === 7) this.m.video.ulaCtrl = 0x4B;
+        this.updateHardwareCursor();
+        return;
+      }
+
+      // COLOUR / LLIW
+      if (up.startsWith('COLOUR ') || up.startsWith('LLIW ')) {
+        return;
+      }
+
+      // PRINT / ARGRAFFU
+      if (up.startsWith('PRINT') || up.startsWith('ARGRAFFU')) {
+        const expr = stmt.replace(/^(PRINT|ARGRAFFU)\s*/i, '');
+        if (!expr) {
+          this.printLine('');
+          return;
+        }
+        this.printLine(this.evalPrintExpr(expr));
+        return;
+      }
+
+      // SOUND / SAIN
+      if (up.startsWith('SOUND') || up.startsWith('SAIN')) {
+        this.m.sound.initAudio();
+        this.m.sound.write(0x80 | 0x0A);
+        this.m.sound.write(0x0E);
+        this.m.sound.write(0x90 | 0x02);
+        setTimeout(() => this.m.sound.write(0x9F), 150);
+        return;
+      }
+
+      // Variable assignment (e.g., X = 10 or LET X = 10)
+      const assign = stmt.replace(/^LET\s+/i, '').match(/^([A-Z][A-Z0-9]*\$?)\s*=\s*(.+)$/i);
+      if (assign) {
+        const vname = assign[1].toUpperCase();
+        const rhs = assign[2].trim();
+        if (vname.endsWith('$')) {
+          this.vars[vname] = rhs.replace(/^"|"$/g, '');
+        } else {
+          this.vars[vname] = this.evalMath(rhs);
+        }
+        return;
+      }
+
+      this.printLine('\x81Mistake');
+    }
+
+    evalMath(expr) {
+      let replaced = expr.toUpperCase().replace(/\b([A-Z][A-Z0-9]*)\b/g, (m) => {
+        if (m in this.vars) return String(this.vars[m]);
+        return '0';
+      });
+      if (/^[0-9+\-*/().\s]+$/.test(replaced)) {
+        try { return Function(`"use strict"; return (${replaced});`)(); } catch { return 0; }
+      }
+      return 0;
+    }
+
+    evalPrintExpr(expr) {
+      // Split by ';' outside quotes
+      const parts = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < expr.length; i++) {
+        const ch = expr[i];
+        if (ch === '"') { inQ = !inQ; cur += ch; }
+        else if (ch === ';' && !inQ) { parts.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      if (cur.trim()) parts.push(cur.trim());
+
+      return parts.map(p => {
+        if (p.startsWith('"') && p.endsWith('"')) return p.slice(1, -1);
+        const chrM = p.match(/^CHR\$\((\d+)\)$/i);
+        if (chrM) return String.fromCharCode(parseInt(chrM[1], 10));
+        const up = p.toUpperCase();
+        if (up in this.vars) return String(this.vars[up]);
+        return String(this.evalMath(p));
+      }).join('');
+    }
+
+    runStoredProgram() {
+      const lines = [...this.program.entries()].sort((a, b) => a[0] - b[0]);
+      const forStack = [];
+      let idx = 0;
+      let guard = 0;
+
+      while (idx < lines.length && guard++ < 5000) {
+        const [, body] = lines[idx];
+        const up = body.toUpperCase();
+
+        // AM var = start I end  (FOR var = start TO end)
+        const forM = body.match(/^(?:AM|FOR)\s+([A-Z])\s*=\s*(.+?)\s+(?:I|TO)\s+(.+)$/i);
+        if (forM) {
+          const v = forM[1].toUpperCase();
+          this.vars[v] = this.evalMath(forM[2]);
+          const limit = this.evalMath(forM[3]);
+          forStack.push({ varName: v, limit, lineIdx: idx });
+          idx++;
+          continue;
+        }
+
+        // NESAF var (NEXT var)
+        const nextM = body.match(/^(?:NESAF|NEXT)\s*([A-Z]?)$/i);
+        if (nextM && forStack.length > 0) {
+          const frame = forStack[forStack.length - 1];
+          this.vars[frame.varName] = (this.vars[frame.varName] || 0) + 1;
+          if (this.vars[frame.varName] <= frame.limit) {
+            idx = frame.lineIdx + 1;
+          } else {
+            forStack.pop();
+            idx++;
+          }
+          continue;
+        }
+
+        // OS cond YNA stmt (IF cond THEN stmt)
+        const ifM = body.match(/^(?:OS|IF)\s+(.+?)\s+(?:YNA|THEN)\s+(.+)$/i);
+        if (ifM) {
+          const cond = ifM[1].replace('=', '==');
+          const lhs = cond.split('==')[0].trim().toUpperCase();
+          const rhs = cond.split('==')[1]?.trim() || '0';
+          const truthy = (this.vars[lhs] ?? this.evalMath(lhs)) == this.evalMath(rhs);
+          if (truthy) this.runStatement(ifM[2]);
+          idx++;
+          continue;
+        }
+
+        this.runStatement(body);
+        idx++;
+      }
+    }
+
+    loadAndRunFile(name) {
+      const target = name.replace(/^\$\./, '').toUpperCase();
+      const file = this.m.fdc.files.find(f => f.rawName.toUpperCase() === target || f.name.toUpperCase() === target);
+      if (!file) {
+        this.printLine('\x81File not found');
+        return;
+      }
+      // If it's a tokenized BBC BASIC file, decode & run it
+      if (file.data.length > 2 && file.data[0] === 0x0D) {
+        this.program.clear();
+        const revTokens = {
+          0xF1: 'ARGRAFFU', 0xEB: 'MODD', 0xFB: 'LLIW', 0xE3: 'AM',
+          0xB8: 'I', 0xED: 'NESAF', 0xE7: 'OS', 0x8C: 'YNA',
+          0xBD: 'CHR$', 0xF9: 'RHEDEG', 0xE9: 'RHESTRU', 0xCA: 'NEWY'
+        };
+        let p = 0;
+        while (p + 4 < file.data.length && file.data[p] === 0x0D && file.data[p + 1] !== 0xFF) {
+          const ln = (file.data[p + 1] << 8) | file.data[p + 2];
+          const len = file.data[p + 3];
+          let text = '';
+          for (let i = 4; i < len && p + i < file.data.length; i++) {
+            const b = file.data[p + i];
+            text += revTokens[b] || String.fromCharCode(b);
+          }
+          this.program.set(ln, text);
+          p += len;
+        }
+        this.runStoredProgram();
+      } else {
+        // !BOOT ASCII script
+        const script = new TextDecoder().decode(file.data);
+        for (const line of script.split(/\r?\n/)) {
+          if (line.trim()) this.executeLine(line.trim());
+        }
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 9. BBC Micro Model B System Bus & Master Orchestrator
+  // ----------------------------------------------------------------------------
+  class BBCMicroModelB {
+    constructor(canvas) {
+      this.ram = new Uint8Array(0x8000); // 32 KB Main RAM ($0000-$7FFF)
+      this.osRom = null; // 16 KB ($C000-$FFFF) when real OS 1.20 is loaded
+      this.sidewaysRoms = new Array(16).fill(null); // 16 x 16 KB banks ($8000-$BFFF)
+      this.romSelect = 15; // Default to Slot 15 (Welsh BBC BASIC II)
+
+      this.keyboard = new BBCKeyboard();
+      this.sound = new SN76489();
+      this.video = new BBCVideo(canvas, this.ram);
+      this.fdc = new BBCFloppyController();
+
+      this.sysVia = new VIA6522(true, this.keyboard, this.sound, (ic32) => {
+        this.video.setWrapLatch(ic32);
+        this.updateLeds(ic32);
+      });
+      this.usrVia = new VIA6522(false, null, null, null);
+
+      this.cpu = new CPU6502(this);
+      this.fallbackFirmware = new BuiltInWelshBasicFirmware(this);
+      this.paused = false;
+      this.turbo = false;
+      this.frameCycles = 0;
+    }
+
+    updateLeds(ic32) {
+      const capsOn = (ic32 & 0x40) === 0;
+      const shiftOn = (ic32 & 0x80) === 0;
+      document.getElementById('ledCaps').className = `w-2.5 h-2.5 rounded-full inline-block ${capsOn ? 'led-on' : 'led-off'}`;
+      document.getElementById('ledShift').className = `w-2.5 h-2.5 rounded-full inline-block ${shiftOn ? 'led-on' : 'led-off'}`;
+    }
+
+    loadOSRom(bytes) {
+      this.osRom = new Uint8Array(bytes.slice(0, 0x4000));
+      this.fallbackFirmware.active = false;
+      this.hardReset();
+    }
+
+    loadSidewaysRom(slot, bytes) {
+      const rom = new Uint8Array(0x4000);
+      rom.set(bytes.slice(0, 0x4000));
+      this.sidewaysRoms[slot & 0x0F] = rom;
+    }
+
+    hardReset() {
+      this.ram.fill(0);
+      this.sysVia.reset();
+      this.usrVia.reset();
+      this.romSelect = 15;
+      if (this.osRom) {
+        this.fallbackFirmware.active = false;
+        this.cpu.reset();
+      } else {
+        this.fallbackFirmware.active = true;
+        this.fallbackFirmware.boot();
+      }
+    }
+
+    breakKey(withShift = false) {
+      if (withShift) {
+        this.keyboard.setNamedKey('SHIFT', true);
+      }
+      if (this.osRom) {
+        // Warm reset on BBC Micro leaves RAM intact (only CPU reset vector runs)
+        this.cpu.reset();
+      } else {
+        this.fallbackFirmware.boot();
+        if (withShift && this.fdc.files.length > 0) {
+          this.fallbackFirmware.feedChar('*');
+          this.fallbackFirmware.feedChar('E');
+          this.fallbackFirmware.feedChar('X');
+          this.fallbackFirmware.feedChar('E');
+          this.fallbackFirmware.feedChar('C');
+          this.fallbackFirmware.feedChar(' ');
+          this.fallbackFirmware.feedChar('!');
+          this.fallbackFirmware.feedChar('B');
+          this.fallbackFirmware.feedChar('O');
+          this.fallbackFirmware.feedChar('O');
+          this.fallbackFirmware.feedChar('T');
+          this.fallbackFirmware.feedChar('\r');
+        }
+      }
+      if (withShift) {
+        setTimeout(() => this.keyboard.setNamedKey('SHIFT', false), 600);
+      }
+    }
+
+    read(addr) {
+      addr &= 0xFFFF;
+      if (addr < 0x8000) return this.ram[addr];
+      if (addr < 0xC000) {
+        const bank = this.sidewaysRoms[this.romSelect];
+        return bank ? bank[addr - 0x8000] : 0xFF;
+      }
+      // SHEILA hardware I/O ($FE00-$FEFF)
+      if (addr >= 0xFE00 && addr <= 0xFEFF) {
+        return this.readSheila(addr);
+      }
+      // FRED ($FC00-$FCFF) & JIM ($FD00-$FDFF)
+      if (addr >= 0xFC00 && addr <= 0xFDFF) {
+        return 0xFF;
+      }
+      if (this.osRom) {
+        return this.osRom[addr - 0xC000];
+      }
+      return 0xFF;
+    }
+
+    write(addr, val) {
+      addr &= 0xFFFF;
+      val &= 0xFF;
+      if (addr < 0x8000) {
+        this.ram[addr] = val;
+        return;
+      }
+      if (addr >= 0xFE00 && addr <= 0xFEFF) {
+        this.writeSheila(addr, val);
+      }
+    }
+
+    readSheila(addr) {
+      const offset = addr & 0xFF;
+      if (offset <= 0x07) return this.video.readCRTC(offset);
+      if (offset <= 0x0F) return (offset & 1) === 0 ? 0x02 : 0x00; // 6850 ACIA TDRE=1
+      if (offset <= 0x1F) return 0xFF; // Serial ULA
+      if (offset <= 0x2F) return 0xFF; // Video ULA (write-only)
+      if (offset <= 0x3F) return this.romSelect;
+      if (offset <= 0x5F) return this.sysVia.read(offset & 0x0F);
+      if (offset <= 0x7F) return this.usrVia.read(offset & 0x0F);
+      if (offset <= 0x9F) return this.fdc.read(offset - 0x80);
+      return 0xFF;
+    }
+
+    writeSheila(addr, val) {
+      const offset = addr & 0xFF;
+      if (offset <= 0x07) { this.video.writeCRTC(offset, val); return; }
+      if (offset <= 0x0F) return; // ACIA
+      if (offset <= 0x1F) return; // Serial ULA
+      if (offset <= 0x2F) { this.video.writeULA(offset, val); return; }
+      if (offset <= 0x3F) { this.romSelect = val & 0x0F; return; }
+      if (offset <= 0x5F) { this.sysVia.write(offset & 0x0F, val); return; }
+      if (offset <= 0x7F) { this.usrVia.write(offset & 0x0F, val); return; }
+      if (offset <= 0x9F) { this.fdc.write(offset - 0x80, val); return; }
+    }
+
+    runFrame() {
+      if (this.paused) return;
+
+      if (!this.osRom) {
+        // Built-in compatibility mode renders Mode 7 at 50Hz
+        this.video.renderFrame();
+        return;
+      }
+
+      // 2.00 MHz CPU = 40,000 cycles per 50Hz PAL frame (20ms)
+      const targetCycles = this.turbo ? 160000 : 40000;
+      let ran = 0;
+
+      while (ran < targetCycles) {
+        const c = this.cpu.step();
+        ran += c;
+        this.sysVia.tick(c);
+        this.usrVia.tick(c);
+
+        if (this.fdc.nmiPending) {
+          this.fdc.nmiPending = false;
+          this.cpu.triggerNMI();
+        }
+        if (this.sysVia.irqAsserted || this.usrVia.irqAsserted) {
+          this.cpu.triggerIRQ();
+        }
+      }
+
+      // Assert 50Hz VSYNC pulse on System VIA CA1
+      this.sysVia.setCA1();
+      this.video.renderFrame();
+    }
+  }
+
+  // ----------------------------------------------------------------------------
+  // 10. UI Initialization, File Loaders, & Keyboard Event Wiring
+  // ----------------------------------------------------------------------------
+  window.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('screenCanvas');
+    const beeb = new BBCMicroModelB(canvas);
+
+    // Mount built-in Welsh BASIC II Demo Disc on startup
+    const demoSSD = BBCFloppyController.createDemoWelshSSD();
+    beeb.fdc.loadDisc(demoSSD, 'CYMRAEG.SSD');
+    refreshDiscUI();
+
+    beeb.fdc.activeLedCallback = (active) => {
+      const led = document.getElementById('ledDisc');
+      led.className = `w-2.5 h-2.5 rounded-full inline-block ${active ? 'led-disc-on' : 'led-off'}`;
+      clearTimeout(beeb._discLedTimer);
+      beeb._discLedTimer = setTimeout(() => {
+        led.className = 'w-2.5 h-2.5 rounded-full inline-block led-off';
+      }, 250);
+    };
+
+    beeb.hardReset();
+
+    // Main 50Hz animation loop
+    let lastTime = 0;
+    function frameLoop(ts) {
+      if (ts - lastTime >= 18) {
+        lastTime = ts;
+        beeb.runFrame();
+        document.getElementById('statusMode').textContent = beeb.video.getCurrentModeName();
+      }
+      requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+
+    // Helper: Classify and load one or more ROM files automatically
+    async function handleRomFiles(fileList) {
+      let loadedAnyOS = false;
+      for (const file of fileList) {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const upper = file.name.toUpperCase();
+        if (upper.includes('OS12') || upper.includes('OS1.2') || upper === 'OS.ROM') {
+          beeb.loadOSRom(buf);
+          document.getElementById('romNameOS').textContent = `${file.name} (16K)`;
+          loadedAnyOS = true;
+        } else if (upper.includes('BASIC') || upper.includes('WELSH')) {
+          beeb.loadSidewaysRom(15, buf);
+          document.getElementById('romName15').textContent = `${file.name} (16K)`;
+        } else if (upper.includes('ADFS') || upper.includes('DFS')) {
+          beeb.loadSidewaysRom(14, buf);
+          document.getElementById('romName14').textContent = `${file.name} (16K)`;
+        } else {
+          beeb.loadSidewaysRom(13, buf);
+          document.getElementById('romName13').textContent = `${file.name} (16K)`;
+        }
+      }
+      if (loadedAnyOS || beeb.osRom) {
+        beeb.hardReset();
+      }
+    }
+
+    // Multi-ROM picker
+    document.getElementById('multiRomInput').addEventListener('change', (e) => {
+      if (e.target.files.length) handleRomFiles(e.target.files);
+    });
+
+    // Individual ROM slot pickers
+    document.querySelectorAll('.rom-slot-input').forEach(inp => {
+      inp.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const slot = inp.dataset.romSlot;
+        if (slot === 'OS') {
+          beeb.loadOSRom(buf);
+          document.getElementById('romNameOS').textContent = `${file.name} (16K)`;
+        } else {
+          const sNum = parseInt(slot, 10);
+          beeb.loadSidewaysRom(sNum, buf);
+          document.getElementById(`romName${sNum}`).textContent = `${file.name} (16K)`;
+          if (beeb.osRom) beeb.hardReset();
+        }
+      });
+    });
+
+    // Disc image picker (.ssd, .dsd, .adl, .adm)
+    document.getElementById('discInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const buf = new Uint8Array(await file.arrayBuffer());
+      beeb.fdc.loadDisc(buf, file.name);
+      refreshDiscUI();
+    });
+
+    // Drag-and-drop support on bezel for both ROMs and Discs
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('ring-4', 'ring-amber-400');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('ring-4', 'ring-amber-400');
+    });
+    dropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('ring-4', 'ring-amber-400');
+      const roms = [];
+      for (const file of e.dataTransfer.files) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.rom') || lower.endsWith('.bin')) {
+          roms.push(file);
+        } else if (/\.(ssd|dsd|adl|adm|img)$/.test(lower)) {
+          const buf = new Uint8Array(await file.arrayBuffer());
+          beeb.fdc.loadDisc(buf, file.name);
+          refreshDiscUI();
+        }
+      }
+      if (roms.length) await handleRomFiles(roms);
+    });
+
+    function refreshDiscUI() {
+      document.getElementById('discTitle').textContent = beeb.fdc.discName;
+      document.getElementById('discFormatBadge').textContent = `${beeb.fdc.discType} (${beeb.fdc.files.length} files)`;
+      const list = document.getElementById('discFileList');
+      list.innerHTML = '';
+
+      if (beeb.fdc.files.length === 0) {
+        list.innerHTML = '<div class="p-3 text-zinc-500 text-center">No catalogue entries found</div>';
+        return;
+      }
+
+      beeb.fdc.files.forEach(f => {
+        const row = document.createElement('div');
+        row.className = 'px-3 py-2 flex items-center justify-between hover:bg-zinc-900/90 gap-2';
+        row.innerHTML = `
+          <div class="truncate">
+            <span class="text-zinc-100 font-semibold">${f.name}</span>
+            <span class="text-zinc-500 text-[10px] ml-1.5">${f.length}B</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button class="btn-chain px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 text-[10px]">CHAIN</button>
+            <button class="btn-run px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 text-[10px]">*RUN</button>
+          </div>
+        `;
+        row.querySelector('.btn-chain').addEventListener('click', () => {
+          typeStringIntoBeeb(`CHAIN "${f.rawName}"\r`);
+        });
+        row.querySelector('.btn-run').addEventListener('click', () => {
+          typeStringIntoBeeb(`*RUN ${f.rawName}\r`);
+        });
+        list.appendChild(row);
+      });
+    }
+
+    // Type a command string smoothly into the BBC keyboard buffer
+    function typeStringIntoBeeb(str) {
+      canvas.focus();
+      if (!beeb.osRom) {
+        for (const ch of str) beeb.fallbackFirmware.feedChar(ch);
+        return;
+      }
+      // Inject characters sequentially into real OS 1.20 keyboard matrix
+      let i = 0;
+      function nextKey() {
+        if (i >= str.length) return;
+        const ch = str[i++];
+        const { code, shift } = charToKeyCode(ch);
+        if (shift) beeb.keyboard.setNamedKey('SHIFT', true);
+        if (code) beeb.keyboard.setKeyByCode(code, true);
+        setTimeout(() => {
+          if (code) beeb.keyboard.setKeyByCode(code, false);
+          if (shift) beeb.keyboard.setNamedKey('SHIFT', false);
+          setTimeout(nextKey, 28);
+        }, 28);
+      }
+      nextKey();
+    }
+
+    function charToKeyCode(ch) {
+      if (ch === '\r') return { code: 'Enter', shift: false };
+      if (ch === ' ') return { code: 'Space', shift: false };
+      if (ch === '"') return { code: 'Digit2', shift: true };
+      if (ch === '*') return { code: 'Quote', shift: true };
+      if (ch === '!') return { code: 'Digit1', shift: true };
+      if (ch === ';') return { code: 'Semicolon', shift: false };
+      if (ch === '=') return { code: 'Minus', shift: true };
+      if (ch === '(') return { code: 'Digit8', shift: true };
+      if (ch === ')') return { code: 'Digit9', shift: true };
+      if (ch === '$') return { code: 'Digit4', shift: true };
+      if (ch >= 'A' && ch <= 'Z') return { code: `Key${ch}`, shift: false };
+      if (ch >= 'a' && ch <= 'z') return { code: `Key${ch.toUpperCase()}`, shift: false };
+      if (ch >= '0' && ch <= '9') return { code: `Digit${ch}`, shift: false };
+      return { code: null, shift: false };
+    }
+
+    // Physical PC Keyboard Listeners
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'F12') {
+        e.preventDefault();
+        beeb.breakKey(e.shiftKey);
+        return;
+      }
+      if (!beeb.osRom) {
+        if (e.key === 'Enter') { e.preventDefault(); beeb.fallbackFirmware.feedChar('\r'); }
+        else if (e.key === 'Backspace') { e.preventDefault(); beeb.fallbackFirmware.feedChar('\b'); }
+        else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          beeb.fallbackFirmware.feedChar(e.key);
+        }
+        return;
+      }
+      if (beeb.keyboard.setKeyByCode(e.code, true)) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (beeb.osRom) {
+        beeb.keyboard.setKeyByCode(e.code, false);
+      }
+    });
+
+    // On-screen BBC Function Buttons
+    document.querySelectorAll('[data-bbc-key]').forEach(btn => {
+      const k = btn.dataset.bbcKey;
+      btn.addEventListener('mousedown', () => {
+        if (k === 'BREAK') beeb.breakKey(false);
+        else beeb.keyboard.setNamedKey(k, true);
+      });
+      btn.addEventListener('mouseup', () => {
+        if (k !== 'BREAK') beeb.keyboard.setNamedKey(k, false);
+      });
+    });
+
+    document.getElementById('btnShiftBreak').addEventListener('click', () => beeb.breakKey(true));
+    document.getElementById('btnHardReset').addEventListener('click', () => beeb.hardReset());
+    document.getElementById('btnTypeCat').addEventListener('click', () => typeStringIntoBeeb('*CAT\r'));
+
+    document.getElementById('btnMountDemo').addEventListener('click', () => {
+      beeb.fdc.loadDisc(BBCFloppyController.createDemoWelshSSD(), 'CYMRAEG.SSD');
+      refreshDiscUI();
+    });
+
+    document.getElementById('btnPasteSample').addEventListener('click', () => {
+      typeStringIntoBeeb('10 ARGRAFFU "HELW BYD O LEEDS!"\r20 RHEDEG\rRHEDEG\r');
+    });
+
+    // Audio & CRT Controls
+    document.getElementById('btnAudioToggle').addEventListener('click', (e) => {
+      const on = beeb.sound.toggle();
+      e.target.textContent = `Audio: ${on ? 'On' : 'Off'}`;
+    });
+
+    document.getElementById('btnScanlines').addEventListener('click', (e) => {
+      const wrap = document.getElementById('crtWrap');
+      wrap.classList.toggle('crt-scanlines');
+      const on = wrap.classList.contains('crt-scanlines');
+      e.target.textContent = `CRT Scanlines: ${on ? 'On' : 'Off'}`;
+    });
+
+    // Speed Controls
+    document.getElementById('btnSpeed1x').addEventListener('click', () => {
+      beeb.paused = false; beeb.turbo = false;
+      document.getElementById('statusMhz').textContent = '2.00 MHz';
+    });
+    document.getElementById('btnSpeedMax').addEventListener('click', () => {
+      beeb.paused = false; beeb.turbo = true;
+      document.getElementById('statusMhz').textContent = '8.00 MHz';
+    });
+    document.getElementById('btnPause').addEventListener('click', () => {
+      beeb.paused = !beeb.paused;
+      document.getElementById('statusMhz').textContent = beeb.paused ? 'PAUSED' : (beeb.turbo ? '8.00 MHz' : '2.00 MHz');
+    });
+  });
+  </script>
+</body>
+</html>
